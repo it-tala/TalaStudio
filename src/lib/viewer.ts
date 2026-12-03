@@ -238,6 +238,7 @@ function model3d(m: Model3D, alt: string) {
     const d = mv.getDimensions();
     mv.minCameraOrbit = `auto 10deg ${Math.max(0.12, 0.18 * Math.max(d.x, d.y, d.z)).toFixed(2)}m`;
     far = mv.getCameraOrbit().radius;
+    if (!mv.model?.materials.some((x) => x.name === 'TS_WOOD')) wrap.querySelector('.m3d-sw')?.remove();
     apply().then(() => wrap.classList.add('ready'));
   });
   // A close look at a baked model on a larger screen: its 4k atlas (once)

@@ -2,6 +2,7 @@
 // its photos. The GLB files sit in public/3d/models; every wood part uses the material TS_WOOD, so one set of wood
 // textures (public/3d/tex) serves every model. The viewer swaps that texture when a wood swatch is picked.
 // Built from the team's models (Doheny from the shop drawings, the others from their .blend files), 3 Dec 2026.
+// A model with no wood (the Zuma mirror) shows no swatches.
 
 // Item code (WEBSITE TRACKER, STANDARD CODE) -> GLB file
 export const MODELS_3D: Record<string, string> = {
@@ -21,6 +22,22 @@ export const MODELS_3D: Record<string, string> = {
   'ZA-104': 'za-104.glb', // 6 Drawer Dresser
   'ZA-105': 'za-105.glb', // Tall Boy
   'BW-103': 'bw-103.glb', // Night Table
+  // From the approved .blend files in the Supabase catalog (product.asset_versions), 3 Dec 2026
+  'BW-102': 'bw-102.glb', // Queen Bed
+  'BW-104': 'bw-104.glb', // 6 Drawer Dresser
+  'BW-105': 'bw-105.glb', // Tall Boy
+  'BW-106': 'bw-106.glb', // Mirror
+  'BW-301': 'bw-301.glb', // Dining Table
+  'BW-316': 'bw-316.glb', // Dining Chair
+  'BW-319': 'bw-319.glb', // Buffet
+  'ZA-106': 'za-106.glb', // Mirror (Venetian glass)
+  'ZA-901': 'za-106.glb', // Dining Mirror: the same mirror
+  'ZA-209': 'za-209.glb', // Coffee Table
+  'ZA-210': 'za-210.glb', // Side Table
+  'ZA-301': 'za-301.glb', // Dining Table
+  'ZA-319': 'za-319.glb', // Buffet
+  'CA-201': 'ca-201.glb', // Sofa (rounder body, two accent pillows)
+  'CA-210': 'ca-210.glb', // Side Table (oval, rattan shelf)
 };
 
 // Wood finish (the swatch's slug, see finishSlug) -> texture code in public/3d/tex (wood_<code>.jpg, wood_<code>_nrm.jpg,
