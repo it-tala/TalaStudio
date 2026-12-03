@@ -6,7 +6,8 @@
 // A slide's own info and link (the home hero: each room shot names and links its own collection) replace the viewer's
 // html: a page of text in place of a picture (the item's spec page, built by ItemCatalog from the sheet's data)
 // model: a 3D model in place of a picture (the item's first slide when it has one, see src/data/models-3d.ts)
-export type Model3D = { src: string; woods: { tex: string; label: string; bg: string }[]; wood?: string };
+// atlas: a baked model's texture prefix (see BAKED_3D in src/data/models-3d.ts); without it the shared tiled wood texture is used
+export type Model3D = { src: string; woods: { tex: string; label: string; bg: string }[]; wood?: string; atlas?: string };
 export type ViewerSlide = { src: string; alt: string; bg?: string | null; name?: string; info?: string; link?: { href: string; text: string }; html?: string; model?: Model3D };
 export type ViewerOptions = {
   slides: ViewerSlide[];
@@ -181,7 +182,7 @@ export function openViewer(opts: ViewerOptions) {
 // picking a swatch swaps its colour and normal textures (the 1k copies on phones).
 type MV = HTMLElement & {
   model?: { materials: Mat[] }; createTexture(url: string): Promise<unknown>;
-  getDimensions(): { x: number; y: number; z: number }; minCameraOrbit: string;
+  getDimensions(): { x: number; y: number; z: number }; minCameraOrbit: string; getCameraOrbit(): { radius: number };
 };
 type Tex = { texture?: { sampler?: { setScale?(s: { u: number; v: number }): void } }; setTexture(t: unknown): void } | null;
 type Mat = { name: string; normalTexture: Tex; pbrMetallicRoughness: { baseColorTexture: Tex; setBaseColorFactor(c: number[]): void; setRoughnessFactor(r: number): void } };
@@ -190,6 +191,8 @@ const WOOD_SCALE = 1.8; // texture repeats per UV unit: one tile is about 30 cm 
 const WOOD_ROUGH = 0.7; // satin, not glossy (user, 2 Dec 2026)
 let mvLoad: Promise<unknown> | null = null;
 const texCache = new Map<string, Promise<[unknown, unknown]>>();
+const atlasCache = new Map<string, Promise<unknown>>();
+const atlasTex = (mv: MV, url: string) => { if (!atlasCache.has(url)) atlasCache.set(url, mv.createTexture(url)); return atlasCache.get(url)!; };
 
 function model3d(m: Model3D, alt: string) {
   mvLoad ??= import('@google/model-viewer');
@@ -204,9 +207,23 @@ function model3d(m: Model3D, alt: string) {
   for (const [k, v] of Object.entries(attrs)) mv.setAttribute(k, v);
   let wood = m.wood ?? m.woods[0]?.tex;
   const small = matchMedia('(max-width: 700px)').matches ? '_1k' : '';
+  // Baked model: phones keep the 1k atlas (the Pacific Sand one is inside the GLB), larger screens take 2k, and a close
+  // zoom on a larger screen fetches 4k once. Each file is fetched only when that finish is shown.
+  let near = false, far = 0, shown = '';
+  const baked = async (mat: Mat, atlas: string, f: string) => {
+    const res = near ? '4k' : small ? '1k' : '2k';
+    if (`${f}_${res}` === shown || (!shown && res === '1k' && f === 'PS')) { shown ||= `${f}_${res}`; return; }
+    const t = await atlasTex(mv, `${atlas}_${f}_${res}.jpg`);
+    if (f !== wood) return; // another swatch was picked meanwhile
+    mat.pbrMetallicRoughness.baseColorTexture?.setTexture(t);
+    shown = `${f}_${res}`;
+    if (res !== '1k') mat.normalTexture?.setTexture(await atlasTex(mv, `${atlas}_nrm_${res === '4k' ? '4k' : '2k'}.jpg`));
+    for (const ti of [mat.pbrMetallicRoughness.baseColorTexture, mat.normalTexture]) ti?.texture?.sampler?.setScale?.({ u: 1, v: 1 });
+  };
   const apply = async () => {
     const mat = mv.model?.materials.find((x) => x.name === 'TS_WOOD');
     if (!mat || !wood) return;
+    if (m.atlas) { await baked(mat, m.atlas, wood); mat.pbrMetallicRoughness.setRoughnessFactor(WOOD_ROUGH); return; }
     const key = wood + small;
     if (!texCache.has(key)) texCache.set(key, Promise.all([mv.createTexture(`/3d/tex/wood_${wood}${small}.jpg`), mv.createTexture(`/3d/tex/wood_${wood}_nrm${small}.jpg`)]));
     const [c, n] = await texCache.get(key)!;
@@ -220,7 +237,13 @@ function model3d(m: Model3D, alt: string) {
     // Zoom in to a sixth of the item's largest side (at least 12 cm), close enough to read the grain
     const d = mv.getDimensions();
     mv.minCameraOrbit = `auto 10deg ${Math.max(0.12, 0.18 * Math.max(d.x, d.y, d.z)).toFixed(2)}m`;
+    far = mv.getCameraOrbit().radius;
     apply().then(() => wrap.classList.add('ready'));
+  });
+  // A close look at a baked model on a larger screen: its 4k atlas (once)
+  if (m.atlas) mv.addEventListener('camera-change', () => {
+    if (near || small || !far || mv.getCameraOrbit().radius > far * 0.45) return;
+    near = true; apply();
   });
   wrap.append(mv);
   if (m.woods.length > 1) {
