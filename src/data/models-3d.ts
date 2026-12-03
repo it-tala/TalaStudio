@@ -52,14 +52,19 @@ export const WOOD_TEX: Record<string, string> = {
 
 export const modelUrl = (code: string | null | undefined) => (code && MODELS_3D[code] ? `/3d/models/${MODELS_3D[code]}` : undefined);
 
-// Baked models: the team's wood shader is baked into one texture atlas per item (the grain follows each part as in
-// Blender), so a finish swaps that whole atlas instead of the shared tiled texture: public/3d/tex/<prefix>_<FINISH>_<1k|2k|4k>.jpg
-// and <prefix>_nrm_<2k|4k>.jpg. The GLB already carries the Pacific Sand 1k atlas.
+// Baked models (Palisades): the team's wood shader is baked into one texture atlas per item (the grain follows each part
+// as in Blender), so a finish swaps that whole atlas instead of the shared tiled texture:
+// public/3d/tex/<prefix>_<FINISH>_<1k|2k|4k>.jpg and <prefix>_nrm_<2k|4k>.jpg.
+// Full quality, no compression (user, 3 Dec 2026): the GLBs are the Blender export as is (no mesh simplification, no
+// quantization) and carry the Pacific Sand 4k atlas and 4k normal map; finish swaps load 4k (2k on phones).
 // PA-102 from Palisades_Bed.blend (the tracker's file for both beds; it is the Queen size, so PA-101 King has no model).
-// PA-106 from the BOM PA-106 R01 (frame 60 × 25, glass 898 × 448 × 5) with the team's wood shader, until the team's
+// PA-106 from the BOM PA-106 R01 and the catalogue renders, with the team's wood shader, until the team's
 // Palisades_Mirror_Plester.blend is in reach.
 export const BAKED_3D: Record<string, string> = {
   'PA-102': 'pa-102',
+  'PA-103': 'pa-103',
+  'PA-104': 'pa-104',
+  'PA-105': 'pa-105',
   'PA-106': 'pa-106',
 };
 export const atlasOf = (code: string | null | undefined) => (code && BAKED_3D[code] ? `/3d/tex/${BAKED_3D[code]}` : undefined);

@@ -207,17 +207,17 @@ function model3d(m: Model3D, alt: string) {
   for (const [k, v] of Object.entries(attrs)) mv.setAttribute(k, v);
   let wood = m.wood ?? m.woods[0]?.tex;
   const small = matchMedia('(max-width: 700px)').matches ? '_1k' : '';
-  // Baked model: phones keep the 1k atlas (the Pacific Sand one is inside the GLB), larger screens take 2k, and a close
-  // zoom on a larger screen fetches 4k once. Each file is fetched only when that finish is shown.
-  let near = false, far = 0, shown = '';
+  // Baked model, full quality: the GLB carries the Pacific Sand 4k atlas; another finish loads its 4k atlas (2k on
+  // phones). Each file is fetched only when that finish is shown.
+  let shown = '';
   const baked = async (mat: Mat, atlas: string, f: string) => {
-    const res = near ? '4k' : small ? '1k' : '2k';
-    if (`${f}_${res}` === shown || (!shown && res === '1k' && f === 'PS')) { shown ||= `${f}_${res}`; return; }
+    const res = small ? '2k' : '4k';
+    if (`${f}_${res}` === shown || (!shown && f === 'PS')) { shown ||= `${f}_${res}`; return; }
     const t = await atlasTex(mv, `${atlas}_${f}_${res}.jpg`);
     if (f !== wood) return; // another swatch was picked meanwhile
     mat.pbrMetallicRoughness.baseColorTexture?.setTexture(t);
     shown = `${f}_${res}`;
-    if (res !== '1k') mat.normalTexture?.setTexture(await atlasTex(mv, `${atlas}_nrm_${res === '4k' ? '4k' : '2k'}.jpg`));
+
     for (const ti of [mat.pbrMetallicRoughness.baseColorTexture, mat.normalTexture]) ti?.texture?.sampler?.setScale?.({ u: 1, v: 1 });
   };
   const apply = async () => {
@@ -237,14 +237,8 @@ function model3d(m: Model3D, alt: string) {
     // Zoom in to a sixth of the item's largest side (at least 12 cm), close enough to read the grain
     const d = mv.getDimensions();
     mv.minCameraOrbit = `auto 10deg ${Math.max(0.12, 0.18 * Math.max(d.x, d.y, d.z)).toFixed(2)}m`;
-    far = mv.getCameraOrbit().radius;
     if (!mv.model?.materials.some((x) => x.name === 'TS_WOOD')) wrap.querySelector('.m3d-sw')?.remove();
     apply().then(() => wrap.classList.add('ready'));
-  });
-  // A close look at a baked model on a larger screen: its 4k atlas (once)
-  if (m.atlas) mv.addEventListener('camera-change', () => {
-    if (near || small || !far || mv.getCameraOrbit().radius > far * 0.45) return;
-    near = true; apply();
   });
   wrap.append(mv);
   if (m.woods.length > 1) {
