@@ -23,6 +23,7 @@ export const MODELS_3D: Record<string, string> = {
   'ZA-105': 'za-105.glb', // Tall Boy
   'BW-103': 'bw-103.glb', // Night Table
   // From the approved .blend files in the Supabase catalog (product.asset_versions), 3 Dec 2026
+  // Beechwood: the Beechwood session's models (branch feature/3d-beechwood: bar pull over a milled pocket, dark bronze)
   'BW-102': 'bw-102.glb', // Queen Bed
   'BW-104': 'bw-104.glb', // 6 Drawer Dresser
   'BW-105': 'bw-105.glb', // Tall Boy
@@ -30,12 +31,16 @@ export const MODELS_3D: Record<string, string> = {
   'BW-301': 'bw-301.glb', // Dining Table
   'BW-316': 'bw-316.glb', // Dining Chair
   'BW-319': 'bw-319.glb', // Buffet
+  'BW-901': 'bw-901.glb', // Dining Mirror
   'ZA-106': 'za-106.glb', // Mirror (Venetian glass)
   'ZA-901': 'za-106.glb', // Dining Mirror: the same mirror
   'ZA-209': 'za-209.glb', // Coffee Table
   'ZA-210': 'za-210.glb', // Side Table
   'ZA-301': 'za-301.glb', // Dining Table
   'ZA-319': 'za-319.glb', // Buffet
+  // From the files linked in the WEBSITE TRACKER BLEND column
+  'ZA-102': 'za-102.glb', // Queen Bed (Zuma_Bed.blend)
+  'ZA-316': 'za-316.glb', // Dining Chair (Zuma_Dining_Chair.blend)
   'CA-201': 'ca-201.glb', // Sofa (rounder body, two accent pillows)
   'CA-210': 'ca-210.glb', // Side Table (oval, rattan shelf)
 };
