@@ -23,11 +23,6 @@ export const collectionEntries: Entry[] = [
   { slug: 'palisades', name: 'Palisades', room: 'bedroom', description: 'Straight lines and a slatted headboard on a light wood frame, with a night table, dresser and chest to match. Simple to live with.', published: true },
   { slug: 'calabasas', name: 'Calabasas', room: 'bedroom', description: 'Honey Oak with tan leather cord: wrapped on the round top rail of the bed, the mirror rails and every brass pull. A bed, night table, six-drawer dresser, tall boy and mirror.', published: true },
   { slug: 'beechwood', name: 'Beechwood', room: 'bedroom', description: 'A rounded timber headboard with two open cut-outs over a padded panel. A night table, six-drawer dresser, tall boy and mirror, with milled pulls and johar wood accents.', published: true },
-  // Silver Lake ("Antracite", SL-…): on from the 7 Dec 2026 release, bedroom, living and dining. Each room shows once its
-  // WEBSITE TRACKER rows have photo links (a room without items stays off everywhere, see staticCollections).
-  { slug: 'silver-lake-bedroom', name: 'Silver Lake', room: 'bedroom', description: null, published: true },
-  { slug: 'silver-lake', name: 'Silver Lake', room: 'living', description: 'A sofa and armchair framed in sculpted dark wood, with deep, soft seats. Made for the room people actually sit in.', published: true },
-  { slug: 'silver-lake-dining', name: 'Silver Lake', room: 'dining', description: null, published: true },
   { slug: 'doheny-living', name: 'Doheny', room: 'living', description: 'Bouclé seats held by rounded timber arms, with side and coffee tables topped in textured glass. A TV console and console table complete the room.', published: true },
   // Beechwood has no living room (3 Nov 2026)
   { slug: 'beechwood-dining', name: 'Beechwood', room: 'dining', description: 'A rectangular table and low-arm chairs with woven seats, a buffet with four doors inset with rattan webbing, and a mirror to match.', published: true },
@@ -36,6 +31,12 @@ export const collectionEntries: Entry[] = [
   { slug: 'zuma', name: 'Zuma', room: 'bedroom', description: 'An upholstered bed on a timber box, with drawer pieces finished in hand-cast antique brass pulls. The mirror is Venetian antique glass.', published: true },
   { slug: 'zuma-living', name: 'Zuma', room: 'living', description: 'A sofa and armchair with side and coffee tables and an armoire, drawn to sit with the Zuma bedroom and dining pieces.', published: true },
   { slug: 'zuma-dining', name: 'Zuma', room: 'dining', description: 'A dining table and low-arm chairs with woven loom backs, a buffet, and a mirror in Venetian antique glass.', published: true },
+  // Silver Lake ("Antracite", SL-…): on from the 7 Dec 2026 release, bedroom, living and dining. Last in the list,
+  // so it comes last in the landing page hero and in Collections. Each room shows once its
+  // WEBSITE TRACKER rows have photo links (a room without items stays off everywhere, see staticCollections).
+  { slug: 'silver-lake-bedroom', name: 'Silver Lake', room: 'bedroom', description: null, published: true },
+  { slug: 'silver-lake', name: 'Silver Lake', room: 'living', description: 'A sofa and armchair framed in sculpted dark wood, with deep, soft seats. Made for the room people actually sit in.', published: true },
+  { slug: 'silver-lake-dining', name: 'Silver Lake', room: 'dining', description: null, published: true },
   { slug: 'brentwood', name: 'Brentwood', room: 'bedroom', description: null, published: false },
 ];
 
