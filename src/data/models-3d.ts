@@ -18,7 +18,16 @@ export const MODELS_3D: Record<string, string> = {
   'PA-105': 'pa-105.glb', // Tall Boy
   'ZA-104': 'za-104.glb', // 6 Drawer Dresser
   'ZA-105': 'za-105.glb', // Tall Boy
+  // Beechwood, from the team's .blend files (Drive folder BEECHWOOD), bar pulls in dark bronze over the milled pocket
   'BW-103': 'bw-103.glb', // Night Table
+  'BW-104': 'bw-104.glb', // 6 Drawer Dresser
+  'BW-105': 'bw-105.glb', // Tall Boy
+  'BW-106': 'bw-106.glb', // Mirror
+  'BW-102': 'bw-102.glb', // Queen Bed (STANDARD CODE BW-102); King has no model of its own yet
+  'BW-301': 'bw-301.glb', // Dining Table
+  'BW-316': 'bw-316.glb', // Dining Chair
+  'BW-319': 'bw-319.glb', // Buffet (STANDARD CODE BW-319)
+  'BW-901': 'bw-901.glb', // Dining Mirror
 };
 
 // Wood finish (the swatch's slug, see finishSlug) -> texture code in public/3d/tex (wood_<code>.jpg, wood_<code>_nrm.jpg,
