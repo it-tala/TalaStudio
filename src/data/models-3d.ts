@@ -42,7 +42,29 @@ export const MODELS_3D: Record<string, string> = {
   'ZA-102': 'za-102.glb', // Queen Bed (Zuma_Bed.blend)
   'ZA-316': 'za-316.glb', // Dining Chair (Zuma_Dining_Chair.blend)
   'CA-201': 'ca-201.glb', // Sofa (rounder body, two accent pillows)
-  'CA-210': 'ca-210.glb', // Side Table (oval, rattan shelf)
+  'CA-210': 'ca-210.glb', // Side Table (oval, rattan shelf; the team's newer file)
+  // All remaining items, from the team's .blend files staged from the office PC (3-4 Dec 2026). King beds are the
+  // Queen model widened to the King width (same headboard design, the middle stretched).
+  'DH-101': 'dh-101.glb', // King Bed (from DH-102, widened)
+  'DH-102': 'dh-102.glb', // Queen Bed
+  'DH-107': 'dh-107.glb', // Desk: the team's Doheny_LampTable.blend (user's choice, 3 Dec 2026)
+  'DH-201': 'dh-201.glb', // Sofa
+  'DH-205': 'dh-205.glb', // Armchair
+  'ZA-101': 'za-101.glb', // King Bed (from ZA-102, widened)
+  'ZA-201': 'za-201.glb', // Sofa
+  'ZA-205': 'za-205.glb', // Armchair
+  'CA-101': 'ca-101.glb', // King Bed (from CA-102, widened)
+  'CA-102': 'ca-102.glb', // Queen Bed
+  'CA-103': 'ca-103.glb', // Night Table
+  'CA-104': 'ca-104.glb', // 6 Drawer Dresser
+  'CA-105': 'ca-105.glb', // Tall Boy
+  'CA-106': 'ca-106.glb', // Mirror
+  'CA-205': 'ca-205.glb', // Armchair
+  'CA-209': 'ca-209.glb', // Coffee Table
+  'CA-213': 'ca-213.glb', // Console Table
+  'CA-215': 'ca-215.glb', // Armoire
+  'PA-101': 'pa-101.glb', // King Bed (from PA-102, widened; baked, see BAKED_3D)
+  'BW-101': 'bw-101.glb', // King Bed (from BW-102, widened)
 };
 
 // Wood finish (the swatch's slug, see finishSlug) -> texture code in public/3d/tex (wood_<code>.jpg, wood_<code>_nrm.jpg,
@@ -62,10 +84,12 @@ export const modelUrl = (code: string | null | undefined) => (code && MODELS_3D[
 // public/3d/tex/<prefix>_<FINISH>_<1k|2k|4k>.jpg and <prefix>_nrm_<2k|4k>.jpg.
 // Full quality, no compression (user, 3 Dec 2026): the GLBs are the Blender export as is (no mesh simplification, no
 // quantization) and carry the Pacific Sand 4k atlas and 4k normal map; finish swaps load 4k (2k on phones).
-// PA-102 from Palisades_Bed.blend (the tracker's file for both beds; it is the Queen size, so PA-101 King has no model).
+// PA-102 from Palisades_Bed.blend (the tracker's file for both beds; it is the Queen size). PA-101 King is that model
+// widened to the King width, so it uses the PA-102 atlas.
 // PA-106 from the BOM PA-106 R01 and the catalogue renders, with the team's wood shader, until the team's
 // Palisades_Mirror_Plester.blend is in reach.
 export const BAKED_3D: Record<string, string> = {
+  'PA-101': 'pa-102',
   'PA-102': 'pa-102',
   'PA-103': 'pa-103',
   'PA-104': 'pa-104',
