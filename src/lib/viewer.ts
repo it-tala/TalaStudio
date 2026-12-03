@@ -6,8 +6,8 @@
 // A slide's own info and link (the home hero: each room shot names and links its own collection) replace the viewer's
 // html: a page of text in place of a picture (the item's spec page, built by ItemCatalog from the sheet's data)
 // model: a 3D model in place of a picture (the item's first slide when it has one, see src/data/models-3d.ts)
-// atlas: a baked model's texture prefix (see BAKED_3D in src/data/models-3d.ts); without it the shared tiled wood texture is used
-export type Model3D = { src: string; woods: { tex: string; label: string; bg: string }[]; wood?: string; atlas?: string };
+// tex: the model's texture density and fabric textures (TEX_3D in src/data/models-3d.ts), for the zoom limit and the 2k swap
+export type Model3D = { src: string; woods: { tex: string; label: string; bg: string }[]; wood?: string; tex?: { d: [number, number]; fab?: Record<string, string> } };
 export type ViewerSlide = { src: string; alt: string; bg?: string | null; name?: string; info?: string; link?: { href: string; text: string }; html?: string; model?: Model3D };
 export type ViewerOptions = {
   slides: ViewerSlide[];
@@ -179,20 +179,26 @@ export function openViewer(opts: ViewerOptions) {
 
 // The 3D slide: <model-viewer> (loaded the first time a 3D slide opens, about 1 MB) with the item's wood swatches in
 // the bottom-left corner. Free orbit, zoom close enough to see the grain. Every model's wood is the material TS_WOOD:
-// picking a swatch swaps its colour and normal textures (the 1k copies on phones).
+// picking a swatch swaps its colour and normal textures.
+// Sharp at every screen size (4 Dec 2026): the texture set follows the slide's size in device pixels (2k wood and
+// fabric from 900 device pixels up, 1k below), and zoom stops where one texture pixel would cover more than
+// MAX_MAG screen pixels, never closer than the model's own outline (the camera does not go inside it).
 type MV = HTMLElement & {
   model?: { materials: Mat[] }; createTexture(url: string): Promise<unknown>;
   getDimensions(): { x: number; y: number; z: number }; minCameraOrbit: string; getCameraOrbit(): { radius: number };
+  minFieldOfView: string;
 };
 type Tex = { texture?: { sampler?: { setScale?(s: { u: number; v: number }): void } }; setTexture(t: unknown): void } | null;
 type Mat = { name: string; normalTexture: Tex; pbrMetallicRoughness: { baseColorTexture: Tex; setBaseColorFactor(c: number[]): void; setRoughnessFactor(r: number): void } };
 
 const WOOD_SCALE = 1.8; // texture repeats per UV unit: one tile is about 30 cm of wood, as in the Doheny renders
 const WOOD_ROUGH = 0.7; // satin, not glossy (user, 2 Dec 2026)
+const MIN_FOV = 14; // degrees, the narrowest view when zoomed in
+const MAX_MAG = 1.5; // screen pixels per texture pixel at the closest zoom
+const SHARP_PX = 900; // slide side in device pixels from which the 2k textures load
 let mvLoad: Promise<unknown> | null = null;
-const texCache = new Map<string, Promise<[unknown, unknown]>>();
-const atlasCache = new Map<string, Promise<unknown>>();
-const atlasTex = (mv: MV, url: string) => { if (!atlasCache.has(url)) atlasCache.set(url, mv.createTexture(url)); return atlasCache.get(url)!; };
+const texCache = new Map<string, Promise<unknown>>();
+const texOnce = (mv: MV, url: string) => { if (!texCache.has(url)) texCache.set(url, mv.createTexture(url)); return texCache.get(url)!; };
 
 function model3d(m: Model3D, alt: string) {
   mvLoad ??= import('@google/model-viewer');
@@ -201,45 +207,60 @@ function model3d(m: Model3D, alt: string) {
   const attrs: Record<string, string> = {
     src: m.src, alt, 'camera-controls': '', 'touch-action': 'none', 'interaction-prompt': 'none', 'disable-pan': '',
     'camera-orbit': '-30deg 75deg auto', 'min-camera-orbit': 'auto 10deg auto', 'max-camera-orbit': 'auto 95deg auto',
-    'min-field-of-view': '14deg', 'interpolation-decay': '120', 'tone-mapping': 'neutral', 'environment-image': 'neutral',
+    'min-field-of-view': `${MIN_FOV}deg`, 'interpolation-decay': '120', 'tone-mapping': 'neutral', 'environment-image': 'neutral',
     exposure: '0.95', 'shadow-intensity': '1', 'shadow-softness': '0.85', loading: 'eager',
   };
   for (const [k, v] of Object.entries(attrs)) mv.setAttribute(k, v);
   let wood = m.wood ?? m.woods[0]?.tex;
-  const small = matchMedia('(max-width: 700px)').matches ? '_1k' : '';
-  // Baked model, full quality: the GLB carries the Pacific Sand 4k atlas; another finish loads its 4k atlas (2k on
-  // phones). Each file is fetched only when that finish is shown.
-  let shown = '';
-  const baked = async (mat: Mat, atlas: string, f: string) => {
-    const res = small ? '2k' : '4k';
-    if (`${f}_${res}` === shown || (!shown && f === 'PS')) { shown ||= `${f}_${res}`; return; }
-    const t = await atlasTex(mv, `${atlas}_${f}_${res}.jpg`);
-    if (f !== wood) return; // another swatch was picked meanwhile
-    mat.pbrMetallicRoughness.baseColorTexture?.setTexture(t);
-    shown = `${f}_${res}`;
-
-    for (const ti of [mat.pbrMetallicRoughness.baseColorTexture, mat.normalTexture]) ti?.texture?.sampler?.setScale?.({ u: 1, v: 1 });
-  };
+  const devPx = () => Math.min(mv.clientWidth || innerWidth, mv.clientHeight || innerHeight) * (devicePixelRatio || 1);
+  let sharp = false; // set on load from the slide's real size
   const apply = async () => {
     const mat = mv.model?.materials.find((x) => x.name === 'TS_WOOD');
     if (!mat || !wood) return;
-    if (m.atlas) { await baked(mat, m.atlas, wood); mat.pbrMetallicRoughness.setRoughnessFactor(WOOD_ROUGH); return; }
-    const key = wood + small;
-    if (!texCache.has(key)) texCache.set(key, Promise.all([mv.createTexture(`/3d/tex/wood_${wood}${small}.jpg`), mv.createTexture(`/3d/tex/wood_${wood}_nrm${small}.jpg`)]));
-    const [c, n] = await texCache.get(key)!;
+    const f = wood;
+    const [c, n] = await Promise.all(sharp
+      ? [texOnce(mv, `/3d/tex/wood_${f}.jpg`), texOnce(mv, `/3d/tex/wood_${f}_nrm_2k.jpg`)]
+      : [texOnce(mv, `/3d/tex/wood_${f}_1k.jpg`), texOnce(mv, `/3d/tex/wood_${f}_nrm_1k.jpg`)]);
+    if (f !== wood) return; // another swatch was picked meanwhile
     mat.pbrMetallicRoughness.baseColorTexture?.setTexture(c);
     mat.normalTexture?.setTexture(n);
     for (const ti of [mat.pbrMetallicRoughness.baseColorTexture, mat.normalTexture]) ti?.texture?.sampler?.setScale?.({ u: WOOD_SCALE, v: WOOD_SCALE });
     mat.pbrMetallicRoughness.setBaseColorFactor([1, 1, 1, 1]);
     mat.pbrMetallicRoughness.setRoughnessFactor(WOOD_ROUGH);
   };
-  mv.addEventListener('load', () => {
-    // Zoom in to a sixth of the item's largest side (at least 12 cm), close enough to read the grain
+  // Fabric: the GLB carries 1k; sharp screens get the 2k copy of the same weave (same UVs, same colour factor)
+  const fabrics = async () => {
+    if (!sharp || !m.tex?.fab) return;
+    await Promise.all(Object.entries(m.tex.fab).map(async ([name, kind]) => {
+      const mat = mv.model?.materials.find((x) => x.name === name);
+      if (!mat) return;
+      const [c, n] = await Promise.all([texOnce(mv, `/3d/tex/${kind}_col_2k.jpg`), texOnce(mv, `/3d/tex/${kind}_nrm_2k.jpg`)]);
+      mat.pbrMetallicRoughness.baseColorTexture?.setTexture(c);
+      mat.normalTexture?.setTexture(n);
+    }));
+  };
+  // Closest zoom: the model's outline (half its widest horizontal diagonal, or half its height seen from above) plus
+  // the distance at which the coarsest texture still has a pixel for every MAX_MAG screen pixels at MIN_FOV
+  let start = 0;
+  const limitZoom = () => {
     const d = mv.getDimensions();
-    mv.minCameraOrbit = `auto 10deg ${Math.max(0.12, 0.18 * Math.max(d.x, d.y, d.z)).toFixed(2)}m`;
+    const outline = Math.max(Math.hypot(d.x, d.z), d.y) / 2;
+    const dens = m.tex?.d[sharp ? 1 : 0] ?? (sharp ? 6000 : 3000);
+    const hPx = (mv.clientHeight || innerHeight) * (devicePixelRatio || 1);
+    const sharpGap = hPx / (MAX_MAG * dens * 2 * Math.tan((MIN_FOV / 2) * Math.PI / 180));
+    start ||= mv.getCameraOrbit().radius;
+    const r = Math.min(outline + sharpGap, start * 0.9);
+    mv.minCameraOrbit = `auto 10deg ${r.toFixed(3)}m`;
+  };
+  mv.addEventListener('load', () => {
+    sharp = devPx() >= SHARP_PX;
+    limitZoom();
     if (!mv.model?.materials.some((x) => x.name === 'TS_WOOD')) wrap.querySelector('.m3d-sw')?.remove();
-    apply().then(() => wrap.classList.add('ready'));
+    Promise.all([apply(), fabrics()]).then(() => wrap.classList.add('ready'));
   });
+  // A turned phone or a resized window: the zoom limit follows the new size (the texture set stays)
+  const ro = new ResizeObserver(() => { if (mv.model) limitZoom(); });
+  ro.observe(mv);
   wrap.append(mv);
   if (m.woods.length > 1) {
     const sw = el('div', { className: 'm3d-sw' });
