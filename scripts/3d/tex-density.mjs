@@ -6,30 +6,32 @@
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+const hash = (b) => createHash('md5').update(b).digest('hex');
 const DIR = 'public/3d/models', DATA = 'src/data/models-3d.ts';
 const WOOD_SCALE = 1.8; // the viewer's repeat on the shared wood (viewer.ts)
-// texture pixels across one UV unit, [phone, sharp]
+// texture pixels across one UV unit, [phone, sharp], by material name (TS_FABRIC_B, TS_BEDDING_C... count as their base)
 const SETS = { TS_WOOD: [1024, 2048], TS_FABRIC: [1024, 2048], TS_ACCENT: [1024, 2048], TS_BEDDING: [1024, 2048], TS_RATTAN: [717, 717], TS_CORD: [717, 717] };
 // rattan and cord: 512 px masters upscaled to 1024, counted as 1.4x the master
-// fabric kind per model: which shared 2k texture each fabric material takes (classified by fix_all.mjs, 4 Dec 2026)
-const FAB = {
-  'bw-102.glb': { TS_BEDDING: 'weave', TS_FABRIC: 'fabric' },
-  'ca-201.glb': { TS_FABRIC: 'fabric', TS_ACCENT: 'fabric' },
-  'za-102.glb': { TS_BEDDING: 'weave', TS_FABRIC: 'fabric' },
-  'za-316.glb': { TS_FABRIC: 'weave' },
-};
+const setOf = (name) => SETS[(name ?? '').replace(/_[A-Z]$/, '')];
+// fabric kind per material: the GLB's 1k texture is byte for byte the shared fabric_col_1k or weave_col_1k (put there by
+// the GLB update), so the viewer swaps in the same texture at 2k
+const KIND = { [hash(readFileSync('public/3d/tex/fabric_col_1k.jpg'))]: 'fabric', [hash(readFileSync('public/3d/tex/weave_col_1k.jpg'))]: 'weave' };
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 const rows = [];
 for (const f of readdirSync(DIR).filter((x) => x.endsWith('.glb')).sort()) {
   const doc = await io.read(`${DIR}/${f}`);
-  const per = {};
+  const per = {}, fab = {};
   for (const node of doc.getRoot().listNodes()) {
     const mesh = node.getMesh(); if (!mesh) continue;
     const M = node.getWorldMatrix();
     const tr = (v) => [M[0] * v[0] + M[4] * v[1] + M[8] * v[2], M[1] * v[0] + M[5] * v[1] + M[9] * v[2], M[2] * v[0] + M[6] * v[1] + M[10] * v[2]];
     for (const p of mesh.listPrimitives()) {
       const name = p.getMaterial()?.getName();
-      if (!SETS[name] || !p.getMaterial().getBaseColorTexture()) continue;
+      const bt = p.getMaterial()?.getBaseColorTexture();
+      if (!setOf(name) || !bt) continue;
+      const kind = KIND[hash(bt.getImage())];
+      if (kind) fab[name] = kind;
       const pos = p.getAttribute('POSITION'), uv = p.getAttribute('TEXCOORD_0'), idx = p.getIndices();
       if (!uv) continue;
       const n = idx ? idx.getCount() : pos.getCount(), at = (i) => (idx ? idx.getScalar(i) : i);
@@ -52,11 +54,11 @@ for (const f of readdirSync(DIR).filter((x) => x.endsWith('.glb')).sort()) {
     let acc = 0, p20 = list[0]?.[0] ?? 0;
     for (const [r, w] of list) { acc += w; if (acc >= 0.2 * tot) { p20 = r; break; } }
     const k = name === 'TS_WOOD' ? p20 * WOOD_SCALE : p20;
-    lo = Math.min(lo, k * SETS[name][0]); hi = Math.min(hi, k * SETS[name][1]);
+    lo = Math.min(lo, k * setOf(name)[0]); hi = Math.min(hi, k * setOf(name)[1]);
   }
   if (!isFinite(lo)) { lo = 6000; hi = 6000; } // no texture (the Zuma mirror): only the outline limits zoom
-  const fab = FAB[f] ? `, fab: ${JSON.stringify(FAB[f]).replace(/"(\w+)":/g, '$1: ').replace(/"/g, "'").replace(/,/g, ', ')}` : '';
-  rows.push(`  '${f}': { d: [${Math.round(lo)}, ${Math.round(hi)}]${fab} },`);
+  const fabs = Object.keys(fab).length ? `, fab: ${JSON.stringify(fab).replace(/"(\w+)":/g, '$1: ').replace(/"/g, "'").replace(/,/g, ', ')}` : '';
+  rows.push(`  '${f}': { d: [${Math.round(lo)}, ${Math.round(hi)}]${fabs} },`);
 }
 const src = readFileSync(DATA, 'utf8');
 const out = src.replace(/(\/\/ @generated-tex-start\n)[\s\S]*?(\s*\/\/ @generated-tex-end)/, `$1${rows.join('\n')}$2`);
