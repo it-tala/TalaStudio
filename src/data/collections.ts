@@ -34,8 +34,8 @@ export const collectionEntries: Entry[] = [
   // Silver Lake ("Antracite", SL-…): on from the 7 Dec 2026 release, bedroom, living and dining. Last in the list,
   // so it comes last in the landing page hero and in Collections. Each room shows once its
   // WEBSITE TRACKER rows have photo links (a room without items stays off everywhere, see staticCollections).
-  { slug: 'silver-lake-bedroom', name: 'Silver Lake', room: 'bedroom', description: null, published: true },
-  { slug: 'silver-lake', name: 'Silver Lake', room: 'living', description: 'A sofa and armchair framed in sculpted dark wood, with deep, soft seats. Made for the room people actually sit in.', published: true },
+  { slug: 'silver-lake', name: 'Silver Lake', room: 'bedroom', description: null, published: true },
+  { slug: 'silver-lake-living', name: 'Silver Lake', room: 'living', description: 'A sofa and armchair framed in sculpted dark wood, with deep, soft seats. Made for the room people actually sit in.', published: true },
   { slug: 'silver-lake-dining', name: 'Silver Lake', room: 'dining', description: null, published: true },
   { slug: 'brentwood', name: 'Brentwood', room: 'bedroom', description: null, published: false },
 ];
