@@ -484,6 +484,8 @@ function model3d(m: Model3D, alt: string) {
     if (!fabParts.some(([name]) => has(name))) wrap.querySelector('.m3d-g-fabric')?.remove();
     own = nearestOwn();
     wrap.querySelectorAll<HTMLButtonElement>('.m3d-g-fabric button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fabric === own)));
+    const fg = wrap.querySelector<HTMLElement>('.m3d-g-fabric');
+    if (fg) showPick(fg);
     if (!wrap.querySelector('.m3d-g')) wrap.querySelector('.m3d-sw')?.remove();
     Promise.allSettled([apply(), fabrics()]).then(() => wrap.classList.add('ready')); // a failed texture must not hide the model
   });
@@ -493,12 +495,23 @@ function model3d(m: Model3D, alt: string) {
   wrap.append(mv);
   // Swatches in the bottom-left corner: woods, then (upholstered items) fabrics, split by a thin line as on the card
   const sw = el('div', { className: 'm3d-sw' });
+  // Each group carries a small text label (user, 4 Dec 2026): "Wood  Natural Oak", "Fabric  Cream bouclé", the second
+  // part being the picked swatch's name, updated on every pick
   const group = (kind: string, label: string) => {
     const g = el('span', { className: `m3d-g m3d-g-${kind}` });
     g.setAttribute('role', 'group');
     g.setAttribute('aria-label', label);
+    const l = el('span', { className: 'm3d-l' });
+    l.append(el('b', { textContent: label }), el('span', { className: 'm3d-v' }));
+    const dots = el('span', { className: 'm3d-dots' });
+    g.append(l, dots);
     sw.append(g);
     return g;
+  };
+  const showPick = (g: HTMLElement) => {
+    const v = g.querySelector('.m3d-v');
+    // no fabric swatch picked = the model's own upholstery, as in the team's render
+    if (v) v.textContent = g.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.title ?? (g.classList.contains('m3d-g-fabric') ? 'Original' : '');
   };
   const button = (g: HTMLElement, label: string, bg: string, pressed: boolean, pick: () => void) => {
     const b = el('button', { type: 'button', title: label, ariaLabel: label });
@@ -506,9 +519,11 @@ function model3d(m: Model3D, alt: string) {
     b.setAttribute('aria-pressed', String(pressed));
     b.addEventListener('click', () => {
       g.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      showPick(g);
       pick();
     });
-    g.append(b);
+    (g.querySelector('.m3d-dots') ?? g).append(b);
+    if (pressed) showPick(g);
     return b;
   };
   if (woods.length > 1) {

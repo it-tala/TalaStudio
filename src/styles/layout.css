@@ -443,11 +443,17 @@
 .m3d model-viewer { opacity: 0; transition: opacity .35s; }
 .m3d.ready model-viewer { opacity: 1; }
 .m3d-sw { position: absolute; left: 14px; bottom: 14px; z-index: 2; display: flex; align-items: center; gap: 10px; }
-.m3d-g { display: flex; gap: 8px; }
+.m3d-sw { align-items: flex-end; }
+.m3d-g { display: flex; flex-direction: column; gap: 6px; }
+.m3d-dots { display: flex; gap: 8px; }
+/* swatch group label: "Wood  Natural Oak" (picked name after the group name) */
+.m3d-l { display: flex; gap: 6px; max-width: 46vw; font-size: 11px; line-height: 1.2; letter-spacing: .04em; color: #26221e; white-space: nowrap; text-shadow: 0 0 6px rgba(242, 240, 236, .9); }
+.m3d-l b { font-weight: 600; }
+.m3d-v { overflow: hidden; text-overflow: ellipsis; color: #4a433c; }
 .m3d-g + .m3d-g { padding-left: 10px; border-left: 1px solid rgba(38, 34, 30, .22); }
 .m3d-sw button { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 .5px rgba(38, 34, 30, .25); outline: 1px solid transparent; outline-offset: 2px; cursor: pointer; transition: outline-color .2s; }
 .m3d-sw button:hover { outline-color: rgba(38, 34, 30, .45); }
 .m3d-sw button[aria-pressed='true'] { outline-color: #26221e; }
 .m3d-sw button:focus-visible { outline: 1px solid #26221e; }
-@media (max-width: 600px) { .m3d-sw { left: 10px; bottom: 10px; gap: 8px; } .m3d-g { gap: 7px; } .m3d-g + .m3d-g { padding-left: 8px; } .m3d-sw button { width: 16px; height: 16px; } }
+@media (max-width: 600px) { .m3d-sw { left: 10px; bottom: 10px; gap: 8px; } .m3d-dots { gap: 7px; } .m3d-l { font-size: 10px; max-width: 40vw; } .m3d-g + .m3d-g { padding-left: 8px; } .m3d-sw button { width: 16px; height: 16px; } }
 @media (prefers-reduced-motion: reduce) { .m3d model-viewer, .m3d-sw button { transition: none; } }
