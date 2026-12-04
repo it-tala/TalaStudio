@@ -132,6 +132,8 @@ const OAK_SW = [{ tex: 'OAK', label: 'Natural Oak' }];
 export const VIEW_3D: Record<string, View3D> = {
   'dh-201.glb': { wood: 'OAK', linkWood: PH_OAK, woods: OAK_SW, texDots: true }, // Doheny Sofa; turns by the seating rule (front to back)
   'dh-209.glb': { wood: 'OAK', linkWood: PH_OAK, woods: OAK_SW, texDots: true }, // Doheny Coffee Table; turns 90° like the casegoods
+  'dh-103.glb': { wood: 'OAK', linkWood: PH_OAK, woods: OAK_SW, texDots: true }, // Doheny Night Table (4 Dec 2026)
+  'dh-104.glb': { wood: 'OAK', linkWood: PH_OAK, woods: OAK_SW, texDots: true }, // Doheny 6 Drawer Dresser (4 Dec 2026)
 };
 export const viewOf = (src: string) => VIEW_3D[src.split('/').pop() ?? ''] ?? {};
 
