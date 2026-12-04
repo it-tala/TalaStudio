@@ -223,25 +223,71 @@ const texOnce = (mv: MV, url: string) => {
   return texCache.get(url)!;
 };
 
+// The cast shadow of the studio prompt (user, 4 Dec 2026: "perhatikan shadows-nya ... seperti referensi"). model-viewer
+// only draws a contact shadow straight down; the team's renders (and tribu.com) show the product throwing a soft
+// shadow across the floor, away from the key light. So, inside model-viewer's own three.js scene: a directional light
+// used only for its shadow (no light of its own: the studio HDR does the lighting), the frame casting it (glass not:
+// it lets most light through) and a shadow-only floor plane at the model's base. Same three.js copy as model-viewer.
+const KEY_DIR = [0.62, 0.78, 0.45]; // towards the key light: right, up, front (the HDR's key softbox)
+const symOf = (o: object, name: string) => {
+  for (let p: object | null = o; p; p = Object.getPrototypeOf(p)) {
+    const s = Object.getOwnPropertySymbols(p).find((x) => x.description === name);
+    if (s) return s;
+  }
+};
+async function castShadow(mv: MV) {
+  // @ts-expect-error three ships no types here; it is the copy model-viewer itself imports
+  const T: any = await import('three');
+  const sSym = symOf(mv, 'scene'), rSym = symOf(mv, 'renderer');
+  if (!sSym || !rSym) return;
+  const scene = (mv as unknown as Record<symbol, any>)[sSym], renderer = (mv as unknown as Record<symbol, any>)[rSym]?.threeRenderer;
+  if (!scene?.isScene || !renderer || scene.userData.tsCast) return;
+  scene.userData.tsCast = true;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  const pivot = scene.children[0];
+  const box = new T.Box3().setFromObject(pivot), size = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3());
+  pivot.traverse((o: any) => { if (o.isMesh) o.castShadow = !/GLASS/i.test(o.material?.name ?? ''); });
+  const span = Math.max(size.x, size.y, size.z) * 1.6;
+  const light = new T.DirectionalLight(0xffffff, 0.0001);
+  light.position.set(c.x + KEY_DIR[0] * span * 2, box.min.y + KEY_DIR[1] * span * 2, c.z + KEY_DIR[2] * span * 2);
+  light.target.position.set(c.x, box.min.y, c.z);
+  light.castShadow = true;
+  light.shadow.mapSize.set(2048, 2048);
+  light.shadow.radius = 9; // soft edges, like a big softbox
+  light.shadow.bias = -0.0004;
+  light.shadow.normalBias = 0.01;
+  const cam = light.shadow.camera;
+  Object.assign(cam, { left: -span * 1.5, right: span * 1.5, top: span * 1.5, bottom: -span * 1.5, near: 0.01, far: span * 6 });
+  cam.updateProjectionMatrix();
+  const floor = new T.Mesh(new T.PlaneGeometry(span * 8, span * 8), new T.ShadowMaterial({ opacity: 0.26 }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(c.x, box.min.y + 0.0005, c.z);
+  floor.receiveShadow = true;
+  scene.add(light, light.target, floor);
+  scene.queueRender?.();
+}
+
 function model3d(m: Model3D, alt: string) {
   mvLoad ??= import('@google/model-viewer');
   const wrap = el('div', { className: 'm3d' });
   const mv = document.createElement('model-viewer') as MV;
   // The turn (user, 4 Dec 2026): 90° (-45° to 45°) for every item but seating; sofas, armchairs and chairs turn from the
-  // front round the lit (left) side to the back (180°). VIEW_3D orbit overrides for one model.
+  // front round the lit (right) side to the back (180°). VIEW_3D orbit overrides for one model.
   const view = viewOf(m.src);
   const seat = /sofa|arm ?chair|chair|stool|bench/i.test(alt);
-  const orbit = view.orbit ?? (seat ? [-180, 0] : [-45, 45]);
+  const orbit = view.orbit ?? (seat ? [0, 180] : [-45, 45]);
   const thMin = `${orbit[0]}deg`, thMax = `${orbit[1]}deg`;
   const attrs: Record<string, string> = {
     src: m.src, alt, 'camera-controls': '', 'touch-action': 'none', 'interaction-prompt': 'none', 'disable-pan': '',
-    'camera-orbit': '-30deg 80deg auto', 'field-of-view': `${LENS_FOV}deg`, 'min-camera-orbit': `${thMin} 10deg auto`, 'max-camera-orbit': `${thMax} 95deg auto`,
+    'camera-orbit': '30deg 76deg auto', 'field-of-view': `${LENS_FOV}deg`, 'min-camera-orbit': `${thMin} 10deg auto`, 'max-camera-orbit': `${thMax} 95deg auto`,
     'min-field-of-view': `${MIN_FOV}deg`, 'interpolation-decay': '120', 'tone-mapping': 'neutral',
     // The studio prompt (user, 4 Dec 2026): warm-grey sweep (CSS backdrop, .m3d model-viewer), product on the floor with
     // a soft contact shadow, one large soft key front-left high, gentle fill right, subtle top, neutral white balance
-    // (studio_grey.hdr, scripts/3d/make_studio_grey_hdr.py); camera at the item's eye level, 30° from the front, 50 mm
+    // (studio_grey.hdr, scripts/3d/make_studio_grey_hdr.py); camera 30° from the front on the lit side, 50 mm. The light
+    // comes from the front-right as in the team's renders, so castShadow() throws the shadow to the left on the floor.
     'environment-image': `/3d/env/${view.env ?? 'studio_grey'}.hdr`,
-    exposure: String(EXPOSURE), 'shadow-intensity': '1', 'shadow-softness': '0.75', loading: 'eager',
+    exposure: String(EXPOSURE), 'shadow-intensity': '0.6', 'shadow-softness': '0.5', loading: 'eager',
   };
   // A wall-and-floor room behind the product, only where a model asks for it (VIEW_3D room)
   if (view.room) Object.assign(attrs, { 'skybox-image': `/3d/env/${view.room}.jpg`, 'skybox-height': '1m', 'shadow-intensity': '0' });
@@ -369,6 +415,7 @@ function model3d(m: Model3D, alt: string) {
     mv.minCameraOrbit = `${thMin} 10deg ${r.toFixed(3)}m`;
   };
   mv.addEventListener('load', () => {
+    if (!view.room) castShadow(mv).catch(() => {}); // a real cast shadow on the studio floor (contact shadow stays as AO)
     sharp = devPx() >= SHARP_PX;
     limitZoom();
     const has = (n: string) => mv.model?.materials.some((x) => x.name === n);

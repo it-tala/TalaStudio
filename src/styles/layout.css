@@ -436,10 +436,18 @@
    bottom-left corner, no panel behind them */
 .cat-box .cat-sq.cat-3d { background: #ebe5dc; }
 .m3d { position: absolute; inset: 0; }
-.m3d model-viewer { width: 100%; height: 100%; --poster-color: transparent; --progress-bar-color: rgba(38, 34, 30, .35); cursor: grab; outline: none;
-  /* the studio prompt (user, 4 Dec 2026): seamless warm-grey sweep, #E4E2DF floor fading to #CFCCC8 behind; the
-     product's contact shadow sits on the floor */
-  background: linear-gradient(to top, #e4e2df 0%, #e2e0dd 38%, #d6d3cf 62%, #cfccc8 100%); }
+/* Studio behind the 3D (user, 4 Dec 2026, like the team's renders): a warm plaster wall and a light speckled concrete
+   floor in perspective, both Poly Haven CC0 textures by link (beige_wall_001, granular_concrete). The model-viewer
+   canvas is transparent over them; its contact shadow and the cast shadow (castShadow in viewer.ts) fall on the floor. */
+.m3d { overflow: hidden; background: #dedbd7; }
+.m3d::before { content: ''; position: absolute; inset: 0 0 58% 0; z-index: 0;
+  background: linear-gradient(to bottom, rgba(206, 199, 193, .88) 0%, rgba(198, 191, 185, .88) 88%, rgba(182, 176, 170, .92) 100%),
+    url(https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/beige_wall_001/beige_wall_001_diff_1k.jpg) center / 800px, #c9c2bb; }
+.m3d::after { content: ''; position: absolute; left: -80%; right: -80%; top: 42%; height: 170%; z-index: 0;
+  transform-origin: 50% 0; transform: perspective(900px) rotateX(70deg);
+  background: linear-gradient(to bottom, rgba(200, 196, 191, .85) 0%, rgba(236, 234, 231, .66) 7%, rgba(240, 238, 235, .6) 45%),
+    url(https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/granular_concrete/granular_concrete_diff_1k.jpg) center top / 340px, #e2dfdb; }
+.m3d model-viewer { position: relative; z-index: 1; width: 100%; height: 100%; --poster-color: transparent; --progress-bar-color: rgba(38, 34, 30, .35); cursor: grab; outline: none; background: transparent; }
 .m3d model-viewer:active { cursor: grabbing; }
 .m3d model-viewer { opacity: 0; transition: opacity .35s; }
 .m3d.ready model-viewer { opacity: 1; }

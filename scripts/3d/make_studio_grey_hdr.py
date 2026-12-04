@@ -1,5 +1,6 @@
 """Neutral grey studio for the 3D viewer (the studio prompt, 4 Dec 2026): like make_daylight_hdr.py but white balance
-neutral and a grey studio room. Was: Warm daylight studio for the 3D viewer (no Blender needed): an equirectangular Radiance .hdr, written with numpy.
+neutral and a grey studio room. Key from the FRONT-RIGHT (as the team's renders: shadows fall to the left),
+fill from the left (user, 4 Dec 2026). Was: Warm daylight studio for the 3D viewer (no Blender needed): an equirectangular Radiance .hdr, written with numpy.
 Like the team's product renders (Doheny sofa / coffee table): a soft warm 'window' key from front-left and high, a
 small brighter sun patch inside it for crisper shading, a weak cool fill on the right, a soft top, a warm beige room
 (plaster walls, light floor) for bounce. Model front = +Z (glTF), azimuth in degrees from the front, + to the right (+X).
@@ -34,15 +35,15 @@ img = np.where(y[..., None] > 0.55, ceil, np.where(y[..., None] < -0.05, floor, 
 blend = np.clip((y + 0.05) / 0.1, 0, 1)[..., None]       # soft floor/wall line
 img = floor * (1 - blend) + img * blend
 # warm floor patch where the window light lands (front-left, low), more bounce on that side
-img = img + rect(-40, -35, 60, 30, 18)[..., None] * np.array([1.0, 0.99, 0.97]) * 0.30 * R
+img = img + rect(40, -35, 60, 30, 18)[..., None] * np.array([1.0, 0.99, 0.97]) * 0.30 * R
 K = E('KEY', 1.0)
-img = img + rect(-50, 38, 50, 44, 14)[..., None] * np.array([1.0, 0.99, 0.97]) * 6.0 * K   # the window
-img = img + soft(-48, 38, 5, 3)[..., None] * np.array([1.0, 0.99, 0.97]) * 0 * E('SUN', 1.0) * K  # sun patch
+img = img + rect(50, 38, 50, 44, 14)[..., None] * np.array([1.0, 0.99, 0.97]) * 6.0 * K   # the key softbox, front-right high
+img = img + soft(48, 38, 5, 3)[..., None] * np.array([1.0, 0.99, 0.97]) * 0 * E('SUN', 1.0) * K  # sun patch
 F = E('FILL', 1.0)
-img = img + rect(70, 12, 50, 34, 16)[..., None] * np.array([0.98, 0.99, 1.0]) * 1.1 * F    # fill, right, cool
+img = img + rect(-70, 12, 50, 34, 16)[..., None] * np.array([0.98, 0.99, 1.0]) * 1.1 * F    # fill, left
 img = img + soft(0, 85, 28, 14)[..., None] * np.array([1.0, 1.0, 1.0]) * 1.2 * F          # top
-img = img + rect(-150, 25, 50, 34, 14)[..., None] * np.array([1.0, 1.0, 0.99]) * 1.4 * F   # back light, back-left: the turn goes front -> left -> back
-img = img + rect(-10, 18, 60, 30, 20)[..., None] * np.array([1.0, 1.0, 0.99]) * 0.9 * F   # front fill (camera side), soft
+img = img + rect(150, 25, 50, 34, 14)[..., None] * np.array([1.0, 1.0, 0.99]) * 1.4 * F   # back light, back-right: seating turns front -> right -> back
+img = img + rect(10, 18, 60, 30, 20)[..., None] * np.array([1.0, 1.0, 0.99]) * 0.9 * F   # front fill (camera side), soft
 img = img.astype(np.float32)
 # Radiance RGBE, flat (uncompressed) scanlines: three.js RGBELoader reads these
 m = img.max(-1); e = np.zeros_like(m, dtype=np.int32); mant = np.zeros_like(m)
