@@ -115,27 +115,47 @@ export const WOOD_TEX: Record<string, string> = {
 //   texDots: every swatch dot shows its texture, so dots match the 3D
 export type View3D = {
   orbit?: [number, number]; env?: string; wood?: string; room?: string; linkWood?: Record<string, LinkTex>;
-  woods?: { tex: string; label: string }[]; texDots?: boolean;
+  woods?: { tex: string; label: string }[]; texDots?: boolean; finishes?: Record<string, Finish>;
 };
 // URLs with {res} = 1k | 2k; tileM = metres per tile; rot = turn in radians so the grain runs along U, as in our own
 // wood textures (the GLBs' UVs lay U along each part: rails, posts and stretchers), Poly Haven's oak runs along V
 export type LinkTex = { col: string; nrm: string; tileM: number; rot?: number; local?: string }; // local: /3d/tex finish used if the link fails
+// A finish made from another texture with a colour over it (tint, sRGB, multiplied), so a swatch can show the wood of
+// the team's photos where no texture of ours has that colour. base = a linkWood key or a /3d/tex code.
+// gain: linear multipliers on top (may exceed 1), where the photos' wood is lighter than the texture as our studio lights it
+export type Finish = { base: string; tint?: string; gain?: number[] };
 const PH = (id: string): LinkTex => ({
   col: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/{res}/${id}/${id}_diff_{res}.jpg`,
   nrm: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/{res}/${id}/${id}_nor_gl_{res}.jpg`,
   tileM: 1.8,
   rot: Math.PI / 2,
 });
-// The oak of the team's Doheny renders, as its own swatch (OAK) next to the sheet's PS, DW, SO, EM
-const PH_OAK = { OAK: { ...PH('oak_veneer_01'), local: 'NO' } }; // NO = our oak matched to the same renders
-const OAK_SW = [{ tex: 'OAK', label: 'Natural Oak' }];
+// The wood of each collection's product photos as its own swatch, shown first and opened by default (user, 4 Dec
+// 2026: "tambah swatch warna foto"); the sheet's PS, DW, SO, EM follow. The tints were measured on the photos (the
+// lit wood of each item's first shot) against the Doheny photos: tint = photo colour / Doheny photo colour, in linear
+// light, applied over NO. NO_GAIN brings NO as our studio lights it to the Doheny photos (the 6 drawer dresser's front:
+// photo #c59262, render #94714f), measured in a render of the studio, 4 Dec 2026.
+const NO_GAIN = [1.75, 1.6, 1.42];
+const PH_OAK = { OAK: { ...PH('oak_veneer_01'), local: 'NO' } }; // NO = our oak, the fallback if the link fails
+const photoWood = (tex: string, label: string, finish: Finish): View3D => ({
+  wood: tex, woods: [{ tex, label }], texDots: true, linkWood: PH_OAK, finishes: { [tex]: { gain: NO_GAIN, ...finish } },
+});
+const OAK_VIEW = photoWood('OAK', 'Natural Oak', { base: 'OAK' }); // honey oak: Doheny, Palisades, Calabasas tables, Beechwood dining
+// By file name, first match wins
+const COLLECTION_VIEW: [RegExp, View3D][] = [
+  [/^ca-10[3-6]/, photoWood('AMBER', 'Amber Oak', { base: 'NO', tint: '#d5b789' })], // Calabasas bedroom casegoods
+  [/^bw-10/, photoWood('WALNUT', 'Walnut', { base: 'DW', tint: '#b18f84' })], // Beechwood bedroom
+  [/^za-316/, { wood: 'DW' }], // Zuma dining chair: grey-washed wood in the photo = the sheet's Driftwood
+  [/^za-/, photoWood('WARM', 'Warm Oak', { base: 'NO', tint: '#cdbfb7' })], // Zuma
+  [/^(dh|pa|ca|bw)-/, OAK_VIEW],
+];
 export const VIEW_3D: Record<string, View3D> = {
-  'dh-201.glb': { wood: 'OAK', linkWood: PH_OAK, woods: OAK_SW, texDots: true }, // Doheny Sofa; turns by the seating rule (front to back)
-  'dh-209.glb': { wood: 'OAK', linkWood: PH_OAK, woods: OAK_SW, texDots: true }, // Doheny Coffee Table; turns 90° like the casegoods
-  'dh-103.glb': { wood: 'OAK', linkWood: PH_OAK, woods: OAK_SW, texDots: true }, // Doheny Night Table (4 Dec 2026)
-  'dh-104.glb': { wood: 'OAK', linkWood: PH_OAK, woods: OAK_SW, texDots: true }, // Doheny 6 Drawer Dresser (4 Dec 2026)
+  // dh-201 Doheny Sofa turns by the seating rule (front to back); dh-209 Coffee Table 90° like the casegoods
 };
-export const viewOf = (src: string) => VIEW_3D[src.split('/').pop() ?? ''] ?? {};
+export const viewOf = (src: string) => {
+  const f = src.split('/').pop() ?? '';
+  return { ...(COLLECTION_VIEW.find(([re]) => re.test(f))?.[1] ?? {}), ...VIEW_3D[f] };
+};
 
 export const modelUrl =(code: string | null | undefined) => (code && MODELS_3D[code] ? `/3d/models/${MODELS_3D[code]}` : undefined);
 

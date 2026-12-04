@@ -7,7 +7,7 @@
 // html: a page of text in place of a picture (the item's spec page, built by ItemCatalog from the sheet's data)
 // model: a 3D model in place of a picture (the item's first slide when it has one, see src/data/models-3d.ts)
 // tex: the model's texture density and fabric textures (TEX_3D in src/data/models-3d.ts), for the zoom limit and the 2k swap
-import { FABRIC_3D, viewOf, type Fabric3D } from '../data/models-3d';
+import { FABRIC_3D, viewOf, type Fabric3D, type Finish } from '../data/models-3d';
 export type Model3D = { src: string; woods: { tex: string; label: string; bg: string }[]; wood?: string; woodChosen?: boolean; tex?: { d: [number, number]; fab?: Record<string, string> }; fabrics?: Fabric3D[] };
 export type ViewerSlide = { src: string; alt: string; bg?: string | null; name?: string; info?: string; link?: { href: string; text: string }; html?: string; model?: Model3D };
 export type ViewerOptions = {
@@ -356,20 +356,33 @@ function model3d(m: Model3D, alt: string) {
   // item offers it; else the card's default
   // Swatches: the model's own extra finishes first (VIEW_3D woods, e.g. the oak of the team's renders), then the item's.
   // With texDots each dot shows its real texture, so the dot matches what the 3D shows.
+  // A finish over another texture (VIEW_3D finishes): its base texture with the tint multiplied in, on the model and dot
+  const finishOf = (tex: string): Finish => view.finishes?.[tex] ?? { base: tex };
+  const factorOf = (tex: string) => {
+    const { tint, gain } = finishOf(tex), t = tint ? linear(tint) : [1, 1, 1];
+    return t.map((v, i) => v * (gain?.[i] ?? 1));
+  };
   const dotOf = (tex: string, bg: string) => {
     if (!view.texDots) return bg;
-    const link = view.linkWood?.[tex];
-    return `url(${link ? link.col.replaceAll('{res}', '1k') : `/3d/tex/wood_${tex}_1k.jpg`}) center / 500%`;
+    const { base, tint } = finishOf(tex);
+    const link = view.linkWood?.[base];
+    const img = `url(${link ? link.col.replaceAll('{res}', '1k') : `/3d/tex/wood_${base}_1k.jpg`}) center / 500%`;
+    return tint ? `linear-gradient(${tint}, ${tint}), ${img}` : img;
   };
-  const woods = [...(view.woods ?? []).map((w) => ({ ...w, bg: '' })), ...m.woods].map((w) => ({ ...w, bg: dotOf(w.tex, w.bg) }));
+  // A gain above 1 lightens the dot as it lightens the model
+  const lumOf = (c: number[]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const dotFilter = (tex: string) => {
+    const g = view.texDots ? finishOf(tex).gain : undefined;
+    return g ? `brightness(${(lumOf(g) ** (1 / 2.2)).toFixed(2)})` : '';
+  };
+  const woods = [...(view.woods ?? []).map((w) => ({ ...w, bg: '' })), ...m.woods].map((w) => ({ ...w, bg: dotOf(w.tex, w.bg), filter: dotFilter(w.tex) }));
   const ownWood = view.wood && woods.some((w) => w.tex === view.wood) ? view.wood : undefined;
   let wood = (m.woodChosen ? m.wood : ownWood) ?? m.wood ?? woods[0]?.tex;
   // Mix and match can go very dark (Ember or Smoked Oak with Navy or Olive): lift the exposure as the picked wood and
   // fabric get darker, so a dark set still shows its grain and weave. Luminance = linear mean of each texture as seen.
   let fabLum: number | undefined; // the picked fabric's luminance as seen (undefined: no fabric)
   const relight = () => {
-    const link = wood ? view.linkWood?.[wood] : undefined;
-    const w = WOOD_LUM[link ? 'OAK' : wood ?? ''] ?? 0.3;
+    const w = (WOOD_LUM[view.linkWood?.[finishOf(wood ?? '').base] ? 'OAK' : finishOf(wood ?? '').base] ?? 0.3) * lumOf(factorOf(wood ?? ''));
     const lum = fabLum === undefined ? w : 0.5 * w + 0.5 * fabLum;
     mv.setAttribute('exposure', (EXPOSURE * Math.min(1.4, Math.max(1, (0.3 / Math.max(lum, 0.02)) ** 0.25))).toFixed(3));
   };
@@ -379,9 +392,10 @@ function model3d(m: Model3D, alt: string) {
     const mat = mv.model?.materials.find((x) => x.name === 'TS_WOOD');
     if (!mat || !wood) return;
     const f = wood;
+    const { base } = finishOf(f);
     // A finish linked from Poly Haven (VIEW_3D linkWood): its tile is tileM metres, ours WOOD_TILE_M, so scale to match
-    const link = view.linkWood?.[f];
-    const lf = link?.local ?? f;
+    const link = view.linkWood?.[base];
+    const lf = link?.local ?? base;
     const local = () => Promise.all(sharp
       ? [texOnce(mv, `/3d/tex/wood_${lf}.jpg`), texOnce(mv, `/3d/tex/wood_${lf}_nrm_2k.jpg`)]
       : [texOnce(mv, `/3d/tex/wood_${lf}_1k.jpg`), texOnce(mv, `/3d/tex/wood_${lf}_nrm_1k.jpg`)]);
@@ -401,7 +415,7 @@ function model3d(m: Model3D, alt: string) {
       ti?.texture?.sampler?.setRotation?.(rot || null);
     }
     relight();
-    mat.pbrMetallicRoughness.setBaseColorFactor([1, 1, 1, 1]);
+    mat.pbrMetallicRoughness.setBaseColorFactor([...factorOf(f), 1]);
     mat.pbrMetallicRoughness.setRoughnessFactor(WOOD_ROUGH);
   };
   // Fabric: 1k on small screens, 2k on sharp ones, the same weave (same UVs, same colour factor)
@@ -513,9 +527,10 @@ function model3d(m: Model3D, alt: string) {
     // no fabric swatch picked = the model's own upholstery, as in the team's render
     if (v) v.textContent = g.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.title ?? (g.classList.contains('m3d-g-fabric') ? 'Original' : '');
   };
-  const button = (g: HTMLElement, label: string, bg: string, pressed: boolean, pick: () => void) => {
+  const button = (g: HTMLElement, label: string, bg: string, pressed: boolean, pick: () => void, filter = '') => {
     const b = el('button', { type: 'button', title: label, ariaLabel: label });
     b.style.setProperty('--sw', bg);
+    if (filter) b.style.filter = filter;
     b.setAttribute('aria-pressed', String(pressed));
     b.addEventListener('click', () => {
       g.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
@@ -528,7 +543,7 @@ function model3d(m: Model3D, alt: string) {
   };
   if (woods.length > 1) {
     const g = group('wood', 'Wood');
-    for (const w of woods) button(g, w.label, w.bg, w.tex === wood, () => { wood = w.tex; apply(); });
+    for (const w of woods) button(g, w.label, w.bg, w.tex === wood, () => { wood = w.tex; apply(); }, w.filter);
   }
   if (ownKind) {
     const g = group('fabric', 'Fabric');
