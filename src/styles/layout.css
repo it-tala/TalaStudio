@@ -437,8 +437,9 @@
 .cat-box .cat-sq.cat-3d { background: #ebe5dc; }
 .m3d { position: absolute; inset: 0; }
 .m3d model-viewer { width: 100%; height: 100%; --poster-color: transparent; --progress-bar-color: rgba(38, 34, 30, .35); cursor: grab; outline: none;
-  /* grey studio: light floor fading to a soft grey sweep behind, the product's contact shadow sits on it (user, 4 Dec 2026) */
-  background: radial-gradient(120% 90% at 50% 62%, #f2f1ef 0%, #e4e2df 48%, #cfccc8 100%); }
+  /* the studio prompt (user, 4 Dec 2026): seamless warm-grey sweep, #E4E2DF floor fading to #CFCCC8 behind; the
+     product's contact shadow sits on the floor */
+  background: linear-gradient(to top, #e4e2df 0%, #e2e0dd 38%, #d6d3cf 62%, #cfccc8 100%); }
 .m3d model-viewer:active { cursor: grabbing; }
 .m3d model-viewer { opacity: 0; transition: opacity .35s; }
 .m3d.ready model-viewer { opacity: 1; }

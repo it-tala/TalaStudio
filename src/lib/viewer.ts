@@ -208,6 +208,7 @@ const EXPOSURE = 0.95;
 const WOOD_LUM: Record<string, number> = { PS: 0.676, NO: 0.357, DW: 0.37, SO: 0.111, EM: 0.067, OAK: 0.23 };
 const WOOD_TILE_M = 0.3; // metres of wood in one of our tiles at WOOD_SCALE (for linked textures of another size)
 const WOOD_ROUGH = 0.7; // satin, not glossy (user, 2 Dec 2026)
+const LENS_FOV = 27; // degrees: a 50 mm lens on full frame (vertical)
 const MIN_FOV = 14; // degrees, the narrowest view when zoomed in
 const MAX_MAG = 1.5; // screen pixels per texture pixel at the closest zoom
 const SHARP_PX = 900; // slide side in device pixels from which the 2k textures load
@@ -234,11 +235,12 @@ function model3d(m: Model3D, alt: string) {
   const thMin = `${orbit[0]}deg`, thMax = `${orbit[1]}deg`;
   const attrs: Record<string, string> = {
     src: m.src, alt, 'camera-controls': '', 'touch-action': 'none', 'interaction-prompt': 'none', 'disable-pan': '',
-    'camera-orbit': '-30deg 75deg auto', 'min-camera-orbit': `${thMin} 10deg auto`, 'max-camera-orbit': `${thMax} 95deg auto`,
+    'camera-orbit': '-30deg 80deg auto', 'field-of-view': `${LENS_FOV}deg`, 'min-camera-orbit': `${thMin} 10deg auto`, 'max-camera-orbit': `${thMax} 95deg auto`,
     'min-field-of-view': `${MIN_FOV}deg`, 'interpolation-decay': '120', 'tone-mapping': 'neutral',
-    // Grey studio (CSS backdrop, .m3d model-viewer) lit like the team's renders: daylight.hdr, a soft key from the
-    // front-left; the product stands on the studio floor with a soft contact shadow (like tribu.com's viewer)
-    'environment-image': `/3d/env/${view.env ?? 'daylight'}.hdr`,
+    // The studio prompt (user, 4 Dec 2026): warm-grey sweep (CSS backdrop, .m3d model-viewer), product on the floor with
+    // a soft contact shadow, one large soft key front-left high, gentle fill right, subtle top, neutral white balance
+    // (studio_grey.hdr, scripts/3d/make_studio_grey_hdr.py); camera at the item's eye level, 30° from the front, 50 mm
+    'environment-image': `/3d/env/${view.env ?? 'studio_grey'}.hdr`,
     exposure: String(EXPOSURE), 'shadow-intensity': '1', 'shadow-softness': '0.75', loading: 'eager',
   };
   // A wall-and-floor room behind the product, only where a model asks for it (VIEW_3D room)
