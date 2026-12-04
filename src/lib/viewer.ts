@@ -8,7 +8,7 @@
 // model: a 3D model in place of a picture (the item's first slide when it has one, see src/data/models-3d.ts)
 // tex: the model's texture density and fabric textures (TEX_3D in src/data/models-3d.ts), for the zoom limit and the 2k swap
 import { FABRIC_3D, type Fabric3D } from '../data/models-3d';
-export type Model3D = { src: string; woods: { tex: string; label: string; bg: string }[]; wood?: string; tex?: { d: [number, number]; fab?: Record<string, string> } };
+export type Model3D = { src: string; woods: { tex: string; label: string; bg: string }[]; wood?: string; tex?: { d: [number, number]; fab?: Record<string, string> }; fabrics?: Fabric3D[] };
 export type ViewerSlide = { src: string; alt: string; bg?: string | null; name?: string; info?: string; link?: { href: string; text: string }; html?: string; model?: Model3D };
 export type ViewerOptions = {
   slides: ViewerSlide[];
@@ -190,9 +190,9 @@ type MV = HTMLElement & {
   minFieldOfView: string;
 };
 type Tex = { texture?: { sampler?: { setScale?(s: { u: number; v: number }): void } }; setTexture(t: unknown): void } | null;
-type Mat = { name: string; normalTexture: Tex; pbrMetallicRoughness: { baseColorTexture: Tex; baseColorFactor: number[]; setBaseColorFactor(c: number[]): void; setRoughnessFactor(r: number): void } };
+type Mat = { name: string; normalTexture: Tex; sheenColorFactor?: number[]; setSheenColorFactor?(c: number[]): void; pbrMetallicRoughness: { baseColorTexture: Tex; baseColorFactor: number[]; setBaseColorFactor(c: number[]): void; setRoughnessFactor(r: number): void } };
 // Mean linear brightness of the shared fabric textures, so a fabric swatch's colour lands on the model as on its dot
-const FAB_MEAN: Record<string, number> = { fabric: 0.763, weave: 0.792 };
+const FAB_MEAN: Record<string, number> = { fabric: 0.763, weave: 0.792, suede: 0.707 };
 const linear = (hex: string) => [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
 // Linear sRGB -> CIELAB (D65), for "which swatch is nearest the team's fabric"
 const lab = ([r, g, b]: number[]) => {
@@ -260,22 +260,28 @@ function model3d(m: Model3D, alt: string) {
   // 2026: "kainnya semuanya"): TS_FABRIC, its _B/_C parts (pillows, bands) and TS_ACCENT pillows, each swapping linen for
   // bouclé (or back) when the swatch's kind differs. Bedding (sheets, duvet) and leather keep theirs: they are styling,
   // not the item's fabric. null = the team's own fabrics as exported; `own` is the swatch shown as picked for them.
+  const FABRICS = m.fabrics?.length ? m.fabrics : FABRIC_3D; // the sheet's fabrics (TS FABRIC SCHEDULE)
   const FABRIC_PART = /^TS_(FABRIC(_[A-Z])?|ACCENT)$/;
   const fabParts = Object.entries(m.tex?.fab ?? {}).filter(([name]) => FABRIC_PART.test(name));
   const ownKind = m.tex?.fab?.TS_FABRIC ?? fabParts[0]?.[1];
   let fabric: string | null = null, own: string | null = null;
-  const ownFactor = new Map<string, number[]>();
+  const ownFactor = new Map<string, number[]>(), ownSheen = new Map<string, number[]>();
   const applyFabric = async () => {
-    const pick = fabric, f = FABRIC_3D.find((x) => x.slug === pick);
+    const pick = fabric, f = FABRICS.find((x) => x.slug === pick);
     await Promise.all(fabParts.map(async ([name, kind]) => {
       const mat = mv.model?.materials.find((x) => x.name === name);
       if (!mat) return;
       if (!ownFactor.has(name)) ownFactor.set(name, [...mat.pbrMetallicRoughness.baseColorFactor]);
+      if (!ownSheen.has(name) && mat.sheenColorFactor) ownSheen.set(name, [...mat.sheenColorFactor]);
       const [c, n] = await fabTex(f?.kind ?? kind);
       if (pick !== fabric) return; // another swatch was picked meanwhile
       mat.pbrMetallicRoughness.baseColorTexture?.setTexture(c);
       mat.normalTexture?.setTexture(n);
       mat.pbrMetallicRoughness.setBaseColorFactor(f ? fabricFactor(f) : ownFactor.get(name)!);
+      // The fabrics' sheen (KHR_materials_sheen) is white in the GLBs: fine on cream, but it greys a dark fabric where
+      // the light falls. A swatch's sheen takes its own colour, as a real fabric's does.
+      const sheen = f ? linear(f.color) : ownSheen.get(name);
+      if (sheen && ownSheen.has(name)) mat.setSheenColorFactor?.(sheen);
     }));
   };
   // The swatch nearest the team's fabric: same kind first, then the closest colour
@@ -283,10 +289,12 @@ function model3d(m: Model3D, alt: string) {
     const mat = mv.model?.materials.find((x) => x.name === (m.tex?.fab?.TS_FABRIC ? 'TS_FABRIC' : fabParts[0]?.[0]));
     if (!mat || !ownKind) return null;
     // Compare as seen (factor x the texture's mean, against the swatch's colour) in CIELAB, lightness at half weight
-    // (as CMC 2:1: a darker beige is still a beige, not a grey); the other texture kind (linen vs bouclé) counts as far
+    // (as CMC 2:1: a darker beige is still a beige, not a grey); only the same texture kind (linen, bouclé, suede) counts
     const seen = lab(mat.pbrMetallicRoughness.baseColorFactor.slice(0, 3).map((v) => v * FAB_MEAN[ownKind]));
-    const cost = (f: Fabric3D) => (f.kind === ownKind ? 0 : 30) + Math.hypot(...lab(linear(f.color)).map((v, i) => (v - seen[i]) * (i ? 1 : 0.5)));
-    return [...FABRIC_3D].sort((a, b) => cost(a) - cost(b))[0].slug;
+    const cost = (f: Fabric3D) => (f.kind === ownKind ? 0 : Infinity) + Math.hypot(...lab(linear(f.color)).map((v, i) => (v - seen[i]) * (i ? 1 : 0.5)));
+    // Only a close match shows as picked: the sheet's fabrics need not include the one the team modelled with
+    const best = [...FABRICS].sort((a, b) => cost(a) - cost(b))[0];
+    return best && cost(best) < 10 ? best.slug : null;
   };
   // Closest zoom: the model's outline (half its widest horizontal diagonal, or half its height seen from above) plus
   // the distance at which the coarsest texture still has a pixel for every MAX_MAG screen pixels at MIN_FOV
@@ -342,7 +350,7 @@ function model3d(m: Model3D, alt: string) {
   }
   if (ownKind) {
     const g = group('fabric', 'Fabric');
-    for (const f of FABRIC_3D) button(g, f.label, f.color, false, () => { fabric = f.slug === own ? null : f.slug; applyFabric(); }).dataset.fabric = f.slug;
+    for (const f of FABRICS) button(g, f.label, f.color, false, () => { fabric = f.slug === own ? null : f.slug; applyFabric(); }).dataset.fabric = f.slug;
   }
   if (sw.children.length) wrap.append(sw);
   return wrap;

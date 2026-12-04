@@ -20,7 +20,7 @@
 // node scripts/sync-content.mjs --dry        only report what would change (nothing is uploaded or written)
 // node scripts/sync-content.mjs --if-missing do nothing when content.json already exists (npm run dev)
 // node scripts/sync-content.mjs --prune      also delete stored pictures no item uses any more
-// SHEET_CSV=<file> reads a saved CSV instead of the live sheet.
+// SHEET_CSV=<file> reads a saved CSV instead of the live sheet (FABRIC_CSV=<file> the same for TS FABRIC SCHEDULE).
 import { createHash, createHmac } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -201,6 +201,46 @@ async function readSheet() {
   return r.text();
 }
 
+// The fabrics of the 3D viewer's fabric swatches (user, 4 Dec 2026: "ambil semuanya yang ada di sheet"): every row of
+// the TS FABRIC SCHEDULE tab with a fabric code and a target colour. Name = FABRIC NAME; where that cell is empty or a
+// formula error (#REF!), the observed colour stands in and the problem is reported. A tab that cannot be read keeps the
+// fabrics of the last content.json. FABRIC_CSV=<file> reads a saved CSV instead.
+const FABRIC_GID = process.env.FABRIC_GID ?? '1849460266';
+async function readFabrics(problems) {
+  try {
+    let text;
+    if (process.env.FABRIC_CSV) text = readFileSync(process.env.FABRIC_CSV, 'utf8');
+    else {
+      const r = await fetchRetry(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${FABRIC_GID}`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      text = await r.text();
+    }
+    const rows = parseCsv(text);
+    const h = rows.findIndex((r) => r.some((c) => /^fabric code$/i.test(clean(c))));
+    if (h < 0) throw new Error('no "Fabric code" column');
+    const col = (re) => rows[h].findIndex((c) => re.test(clean(c)));
+    const [cCode, cName, cHex, cTex, cSeen] = [/^fabric code$/i, /^fabric name$/i, /^target colou?r/i, /^observed texture$/i, /^observed colou?r$/i].map(col);
+    const out = [];
+    for (const r of rows.slice(h + 1)) {
+      const code = clean(r[cCode]), hex = clean(r[cHex]).toLowerCase();
+      if (!code || !/^#[0-9a-f]{6}$/.test(hex)) continue;
+      let name = clean(r[cName]);
+      if (!name || name.startsWith('#')) {
+        const seen = clean(r[cSeen]);
+        problems.push(`fabric ${code}: FABRIC NAME is ${name || 'empty'} in TS FABRIC SCHEDULE, showing "${seen || code}"`);
+        name = seen ? seen[0].toUpperCase() + seen.slice(1) : code;
+      }
+      out.push({ code, name, color: hex, texture: clean(r[cTex]) });
+    }
+    if (!out.length) throw new Error('no fabric rows');
+    return out;
+  } catch (e) {
+    const prev = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')).fabrics : undefined;
+    problems.push(`TS FABRIC SCHEDULE not read (${e.message}): ${prev ? 'kept the last fabrics' : 'no fabric swatches'}`);
+    return prev ?? [];
+  }
+}
+
 function sheetItems(rows) {
   const hi = rows.findIndex((r) => r.some((c) => clean(c).toUpperCase() === 'STANDARD CODE'));
   if (hi < 0) throw new Error('No header row with STANDARD CODE in the WEBSITE TRACKER tab.');
@@ -299,6 +339,7 @@ async function firstPhoto(albumLink) {
 const t0 = Date.now();
 const prevManifest = JSON.parse((await store.get('manifest.json'))?.toString('utf8') ?? 'null') ?? { links: {}, assets: {}, items: [] };
 const { items, problems } = sheetItems(parseCsv(await readSheet()));
+const fabrics = await readFabrics(problems);
 
 // Every album the site uses, with the widths it needs
 const uses = new Map(); // link -> Set of widths
@@ -506,5 +547,5 @@ await store.put('manifest.json', Buffer.from(JSON.stringify(manifest)), 'applica
 
 const usedAssets = Object.fromEntries([...used].filter((h) => assets[h]).map((h) => [h, assets[h]]));
 mkdirSync(dirname(OUT), { recursive: true });
-writeFileSync(OUT, JSON.stringify({ generatedAt: manifest.updatedAt, base: store.base, assets: usedAssets, items: outItems, heroes, portraits, report, problems }, null, 1));
+writeFileSync(OUT, JSON.stringify({ generatedAt: manifest.updatedAt, base: store.base, assets: usedAssets, items: outItems, heroes, portraits, fabrics, report, problems }, null, 1));
 console.log(`sync-content: content.json written in ${((Date.now() - t0) / 1000).toFixed(1)} s`);

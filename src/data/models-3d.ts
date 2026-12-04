@@ -67,18 +67,28 @@ export const MODELS_3D: Record<string, string> = {
   'BW-101': 'bw-101.glb', // King Bed (from BW-102, widened)
 };
 
-// Fabric swatches in the 3D viewer (user, 4 Dec 2026): a second row beside the woods on every model whose upholstery
-// (the material TS_FABRIC) carries a shared fabric texture: sofas, armchairs, upholstered headboards, the Zuma dining
-// chair seat. Colours as the catalog's fabric dots (SWATCHES in finishes.ts, keep the two in step); kind = the shared
-// texture it takes (weave = linen, fabric = bouclé). A swatch recolours every fabric part (TS_FABRIC, _B/_C, TS_ACCENT
-// pillows; "kainnya semuanya", 4 Dec 2026); bedding and leather keep theirs. The swatch nearest the team's own fabric
-// shows as picked, and picking it again gives back the team's exact colours.
-export type Fabric3D = { slug: string; label: string; color: string; kind: 'fabric' | 'weave' };
-export const FABRIC_3D: Fabric3D[] = [
-  { slug: 'cream', label: 'Cream', color: '#e4dccf', kind: 'weave' },
-  { slug: 'grey', label: 'Grey', color: '#b4aeab', kind: 'weave' },
-  { slug: 'cream-boucle', label: 'Cream Bouclé', color: '#edebe7', kind: 'fabric' },
-];
+// Fabric swatches in the 3D viewer: every fabric of the TS FABRIC SCHEDULE tab (user, 4 Dec 2026: "ambil semuanya yang
+// ada di sheet"), read at each build by scripts/sync-content.mjs into content.json (fabrics) and handed to the viewer
+// by ItemCatalog. FABRIC_3D below is the same list as of 4 Dec 2026, used only when content.json has none.
+// Shown beside the woods on every model whose fabric parts carry a shared fabric texture (sofas, armchairs, upholstered
+// headboards, the Zuma dining chair). A swatch recolours every fabric part (TS_FABRIC, _B/_C, TS_ACCENT pillows);
+// bedding and leather keep theirs. kind = the shared texture it takes, from the sheet's Observed texture: bouclé ->
+// fabric (loop pile), velvet/suede/velour -> suede (fine brushed nap), any weave/linen/chenille -> weave.
+export type FabricKind = 'fabric' | 'weave' | 'suede';
+export type Fabric3D = { slug: string; label: string; color: string; kind: FabricKind };
+export const fabricKind = (texture: string): FabricKind =>
+  /boucl/i.test(texture) ? 'fabric' : /velvet|suede|velour/i.test(texture) ? 'suede' : 'weave';
+export const fabricsOf = (rows: { code: string; name: string; color: string; texture: string }[]): Fabric3D[] =>
+  rows.map((r) => ({ slug: r.code.toLowerCase(), label: `${r.name} (${r.code})`, color: r.color, kind: fabricKind(r.texture) }));
+export const FABRIC_3D: Fabric3D[] = fabricsOf([
+  { code: 'DC-F01', name: 'Olive-taupe green', color: '#6e5f48', texture: 'Short-pile velvet / suede-touch' },
+  { code: 'DC-F02', name: 'Sandstone', color: '#af785f', texture: 'Textured slub weave (linen look)' },
+  { code: 'DC-F03', name: 'Cream / oatmeal', color: '#c9bdae', texture: 'Bouclé (loop pile)' },
+  { code: 'DC-F04', name: 'Camel Sand', color: '#9d7e5e', texture: 'Bouclé (fine loop pile)' },
+  { code: 'DC-F05', name: 'Mocha brown', color: '#8c715d', texture: 'Micro-suede / brushed' },
+  { code: 'DC-F06', name: 'Mist Blue', color: '#a4aaab', texture: 'Chenille / soft melange weave' },
+  { code: 'DC-F07', name: 'Navy / ink blue', color: '#2b313f', texture: 'Fine woven (slight melange)' },
+]);
 
 // Wood finish (the swatch's slug, see finishSlug) -> texture code in public/3d/tex: wood_<code>.jpg (2k) with
 // wood_<code>_nrm_2k.jpg on sharp screens, wood_<code>_1k.jpg with wood_<code>_nrm_1k.jpg on small ones

@@ -7,7 +7,8 @@ import type { Collection } from '../lib/supabase';
 import { edgeBackground, cardFit, photoRatio } from '../lib/edge';
 import { swatch, finishSlug } from '../data/finishes';
 import { itemSpec } from '../data/item-codes';
-import { modelUrl, texOf } from '../data/models-3d';
+import { modelUrl, texOf, fabricsOf } from '../data/models-3d';
+import { content } from '../lib/content';
 import { groupItems } from '../lib/items';
 import { atWidth, srcsetOf, formatsOf } from '../lib/content';
 import Picture from './Picture.astro';
@@ -72,7 +73,7 @@ const specData = (it: { name: string; folder: string }) => {
 };
 ---
 {items.length > 0 && (
-  <section class="cat" aria-labelledby={`${id}-title`} data-collection={collection.name} data-bgs={JSON.stringify(squareBg)}>
+  <section class="cat" aria-labelledby={`${id}-title`} data-collection={collection.name} data-bgs={JSON.stringify(squareBg)} data-fabrics={content.fabrics?.length ? JSON.stringify(fabricsOf(content.fabrics)) : undefined}>
     <div class="tiles-head">
       <p class="eyebrow" id={`${id}-title`} style="margin:0">{collection.name}{collection.room !== 'other' && ` ${collection.room[0].toUpperCase()}${collection.room.slice(1)}`} collection</p>
     </div>
@@ -152,6 +153,7 @@ const specData = (it: { name: string; folder: string }) => {
         tex: li.dataset.tex ? JSON.parse(li.dataset.tex) : undefined,
         woods: woodSw.map((s) => ({ tex: WOOD_TEX[s.dataset.wood!], label: s.dataset.label ?? '', bg: s.style.getPropertyValue('--sw') })),
         wood: picked ? WOOD_TEX[picked.dataset.wood!] : 'NO',
+        fabrics: sec.dataset.fabrics ? JSON.parse(sec.dataset.fabrics) : undefined, // TS FABRIC SCHEDULE, read at build
       } : null;
       openViewer({
         title: name,

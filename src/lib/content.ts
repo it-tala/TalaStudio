@@ -24,7 +24,9 @@ export type ContentItem = {
 export type Content = {
   generatedAt: string | null; base: string; assets: Record<string, Asset>;
   items: ContentItem[]; heroes: Record<string, string>; portraits?: Record<string, Portrait>;
+  fabrics?: SheetFabric[]; // TS FABRIC SCHEDULE: the 3D viewer's fabric swatches
 };
+export type SheetFabric = { code: string; name: string; color: string; texture: string };
 
 const file = join(process.cwd(), 'src', 'data', 'content.json');
 export const content: Content = existsSync(file)
