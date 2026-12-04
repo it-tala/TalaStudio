@@ -118,10 +118,11 @@ const PH = (id: string): LinkTex => ({
   nrm: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/{res}/${id}/${id}_nor_gl_{res}.jpg`,
   tileM: 1.8,
 });
-const PH_OAK = { NO: PH('oak_veneer_01') };
+// Doheny's default finish is Pacific Sand (the sheet offers PS, DW, SO, EM): it takes the oak that matches the renders
+const PH_OAK = { PS: PH('oak_veneer_01') };
 export const VIEW_3D: Record<string, View3D> = {
-  'dh-201.glb': { orbit: [-180, 0], env: 'daylight', wood: 'NO', room: 'room_dh-201', linkWood: PH_OAK }, // Doheny Sofa
-  'dh-209.glb': { orbit: [-180, 0], env: 'daylight', wood: 'NO', room: 'room_dh-209', linkWood: PH_OAK }, // Doheny Coffee Table
+  'dh-201.glb': { orbit: [-180, 0], env: 'daylight', wood: 'PS', room: 'room_dh-201', linkWood: PH_OAK }, // Doheny Sofa
+  'dh-209.glb': { orbit: [-180, 0], env: 'daylight', wood: 'PS', room: 'room_dh-209', linkWood: PH_OAK }, // Doheny Coffee Table
 };
 export const viewOf = (src: string) => VIEW_3D[src.split('/').pop() ?? ''] ?? {};
 
