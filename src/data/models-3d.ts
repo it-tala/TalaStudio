@@ -107,10 +107,12 @@ export const WOOD_TEX: Record<string, string> = {
 // - env: lighting, a file in public/3d/env. 'daylight' = warm window light from front-left like the team's product
 //   renders (scripts/3d/make_daylight_hdr.py); the others keep the studio.
 // - wood: the finish the 3D opens in when the item offers it (Natural Oak, matched to the team's renders).
-export type View3D = { orbit?: [number, number]; env?: string; wood?: string };
+// - room: a backdrop with wall and floor like the team's renders (public/3d/env/<room>.jpg, scripts/3d/make_room.py),
+//   shown as a grounded skybox 1 m high, with the product's floor shadow baked in.
+export type View3D = { orbit?: [number, number]; env?: string; wood?: string; room?: string };
 export const VIEW_3D: Record<string, View3D> = {
-  'dh-201.glb': { orbit: [-180, 0], env: 'daylight', wood: 'NO' }, // Doheny Sofa
-  'dh-209.glb': { orbit: [-180, 0], env: 'daylight', wood: 'NO' }, // Doheny Coffee Table
+  'dh-201.glb': { orbit: [-180, 0], env: 'daylight', wood: 'NO', room: 'room_dh-201' }, // Doheny Sofa
+  'dh-209.glb': { orbit: [-180, 0], env: 'daylight', wood: 'NO', room: 'room_dh-209' }, // Doheny Coffee Table
 };
 export const viewOf = (src: string) => VIEW_3D[src.split('/').pop() ?? ''] ?? {};
 

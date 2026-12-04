@@ -230,6 +230,8 @@ function model3d(m: Model3D, alt: string) {
     'environment-image': view.env ? `/3d/env/${view.env}.hdr` : STUDIO,
     exposure: '0.95', 'shadow-intensity': '1', 'shadow-softness': view.env ? '0.55' : '0.4', loading: 'eager',
   };
+  // Wall and floor behind the product (the shadow is baked into the room's floor, so model-viewer's own is off)
+  if (view.room) Object.assign(attrs, { 'skybox-image': `/3d/env/${view.room}.jpg`, 'skybox-height': '1m', 'shadow-intensity': '0' });
   for (const [k, v] of Object.entries(attrs)) mv.setAttribute(k, v);
   // The finish the 3D opens in: the one the visitor picked on the card; else the model's own default (VIEW_3D) when the
   // item offers it; else the card's default
