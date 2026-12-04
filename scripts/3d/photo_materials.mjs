@@ -11,6 +11,8 @@ const MIRROR_GLOW = '#8a857f';
 // file -> material -> [sRGB, roughness]
 const FABRIC = {
   'dh-205.glb': { TS_FABRIC: ['#faefe1', 0.95] }, // Doheny armchair: the sofa's cream, as in its photo (was khaki)
+  'dh-101.glb': { TS_BEDDING: ['#f1ece4', 0.92], TS_BEDDING_B: ['#d3c1a8', 0.92] }, // Doheny beds: white bedding, beige pillows (were khaki, brown)
+  'dh-102.glb': { TS_BEDDING: ['#f1ece4', 0.92], TS_BEDDING_B: ['#d3c1a8', 0.92] },
   'za-201.glb': { TS_FABRIC: ['#e3c8a0', 0.92], TS_FABRIC_B: ['#e3c8a0', 0.92] }, // Zuma sofa: warm khaki linen of the photo
   'za-205.glb': { TS_FABRIC: ['#e3c8a0', 0.92], TS_FABRIC_B: ['#e3c8a0', 0.92] }, // Zuma armchair: the same
   'za-101.glb': { TS_LEATHER: ['#c47a48', 0.6] }, // Zuma bed: the photo's rust accent pillows (were dark brown)
