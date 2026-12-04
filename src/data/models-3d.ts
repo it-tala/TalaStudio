@@ -70,8 +70,9 @@ export const MODELS_3D: Record<string, string> = {
 // Fabric swatches in the 3D viewer (user, 4 Dec 2026): a second row beside the woods on every model whose upholstery
 // (the material TS_FABRIC) carries a shared fabric texture: sofas, armchairs, upholstered headboards, the Zuma dining
 // chair seat. Colours as the catalog's fabric dots (SWATCHES in finishes.ts, keep the two in step); kind = the shared
-// texture it takes (weave = linen, fabric = bouclé). The swatch nearest the team's own fabric shows as picked, and
-// picking it again gives back the team's exact colour. Pillows, bedding and accents keep theirs.
+// texture it takes (weave = linen, fabric = bouclé). A swatch recolours every fabric part (TS_FABRIC, _B/_C, TS_ACCENT
+// pillows; "kainnya semuanya", 4 Dec 2026); bedding and leather keep theirs. The swatch nearest the team's own fabric
+// shows as picked, and picking it again gives back the team's exact colours.
 export type Fabric3D = { slug: string; label: string; color: string; kind: 'fabric' | 'weave' };
 export const FABRIC_3D: Fabric3D[] = [
   { slug: 'cream', label: 'Cream', color: '#e4dccf', kind: 'weave' },

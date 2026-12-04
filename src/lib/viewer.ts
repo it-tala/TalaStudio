@@ -256,24 +256,31 @@ function model3d(m: Model3D, alt: string) {
       mat.normalTexture?.setTexture(n);
     }));
   };
-  // Fabric swatches (FABRIC_3D): recolour the upholstery, and swap linen for bouclé (or back) when the swatch's kind
-  // differs. null = the team's own fabric as exported; `own` is the swatch shown as picked for it.
-  const ownKind = m.tex?.fab?.TS_FABRIC;
-  let fabric: string | null = null, own: string | null = null, ownFactor: number[] | null = null;
+  // Fabric swatches (FABRIC_3D): recolour every fabric part of the item, not only the main upholstery (user, 4 Dec
+  // 2026: "kainnya semuanya"): TS_FABRIC, its _B/_C parts (pillows, bands) and TS_ACCENT pillows, each swapping linen for
+  // bouclé (or back) when the swatch's kind differs. Bedding (sheets, duvet) and leather keep theirs: they are styling,
+  // not the item's fabric. null = the team's own fabrics as exported; `own` is the swatch shown as picked for them.
+  const FABRIC_PART = /^TS_(FABRIC(_[A-Z])?|ACCENT)$/;
+  const fabParts = Object.entries(m.tex?.fab ?? {}).filter(([name]) => FABRIC_PART.test(name));
+  const ownKind = m.tex?.fab?.TS_FABRIC ?? fabParts[0]?.[1];
+  let fabric: string | null = null, own: string | null = null;
+  const ownFactor = new Map<string, number[]>();
   const applyFabric = async () => {
-    const mat = mv.model?.materials.find((x) => x.name === 'TS_FABRIC');
-    if (!mat || !ownKind) return;
-    ownFactor ??= [...mat.pbrMetallicRoughness.baseColorFactor];
     const pick = fabric, f = FABRIC_3D.find((x) => x.slug === pick);
-    const [c, n] = await fabTex(f?.kind ?? ownKind);
-    if (pick !== fabric) return; // another swatch was picked meanwhile
-    mat.pbrMetallicRoughness.baseColorTexture?.setTexture(c);
-    mat.normalTexture?.setTexture(n);
-    mat.pbrMetallicRoughness.setBaseColorFactor(f ? fabricFactor(f) : ownFactor);
+    await Promise.all(fabParts.map(async ([name, kind]) => {
+      const mat = mv.model?.materials.find((x) => x.name === name);
+      if (!mat) return;
+      if (!ownFactor.has(name)) ownFactor.set(name, [...mat.pbrMetallicRoughness.baseColorFactor]);
+      const [c, n] = await fabTex(f?.kind ?? kind);
+      if (pick !== fabric) return; // another swatch was picked meanwhile
+      mat.pbrMetallicRoughness.baseColorTexture?.setTexture(c);
+      mat.normalTexture?.setTexture(n);
+      mat.pbrMetallicRoughness.setBaseColorFactor(f ? fabricFactor(f) : ownFactor.get(name)!);
+    }));
   };
   // The swatch nearest the team's fabric: same kind first, then the closest colour
   const nearestOwn = () => {
-    const mat = mv.model?.materials.find((x) => x.name === 'TS_FABRIC');
+    const mat = mv.model?.materials.find((x) => x.name === (m.tex?.fab?.TS_FABRIC ? 'TS_FABRIC' : fabParts[0]?.[0]));
     if (!mat || !ownKind) return null;
     // Compare as seen (factor x the texture's mean, against the swatch's colour) in CIELAB, lightness at half weight
     // (as CMC 2:1: a darker beige is still a beige, not a grey); the other texture kind (linen vs bouclé) counts as far
@@ -299,7 +306,7 @@ function model3d(m: Model3D, alt: string) {
     limitZoom();
     const has = (n: string) => mv.model?.materials.some((x) => x.name === n);
     if (!has('TS_WOOD')) wrap.querySelector('.m3d-g-wood')?.remove();
-    if (!has('TS_FABRIC')) wrap.querySelector('.m3d-g-fabric')?.remove();
+    if (!fabParts.some(([name]) => has(name))) wrap.querySelector('.m3d-g-fabric')?.remove();
     own = nearestOwn();
     wrap.querySelectorAll<HTMLButtonElement>('.m3d-g-fabric button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fabric === own)));
     if (!wrap.querySelector('.m3d-g')) wrap.querySelector('.m3d-sw')?.remove();
