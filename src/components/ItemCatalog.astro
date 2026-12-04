@@ -30,9 +30,11 @@ const bandOf = (ratio: number, scale = 1) => {
   return { wide: false, tall: false, size: 0 };
 };
 const items = await Promise.all(groupItems(collection).filter((it) => (!only || only.includes(it.name)) && it.pics.some((p) => !p.spec)).map(async ({ name, folder, pics: grouped }) => {
-  // Room shots (covers) belong to the card slider, not here, unless an item has nothing else. The card and viewer open on the front view.
+  // Room shots (covers) belong to the card slider, not here, unless an item has nothing else. The card and viewer open on the front view,
+  // or, in a room_thumb collection (Silver Lake), on the item's own room shot, with the product photos after it.
+  const room = collection.room_thumb ? grouped.find((p) => p.cover && !p.src.startsWith('/placeholders/')) : undefined;
   const all = grouped.some((p) => !p.cover) ? grouped.filter((p) => !p.cover) : grouped;
-  const pics = [...all.filter((p) => p.front), ...all.filter((p) => !p.front)];
+  const pics = [...(room ? [room] : []), ...all.filter((p) => p.front && p !== room), ...all.filter((p) => !p.front && p !== room)];
   const srcs = pics.map((p) => p.src);
   const fabrics = collection.upholstered?.includes(name) ? collection.fabrics ?? [] : [];
   const shownFabric = shownOf(fabrics);

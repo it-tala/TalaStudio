@@ -17,7 +17,10 @@ import { content, type ContentItem } from '../lib/content';
 
 // soon: the room shows before its photos can be read (a new collection): every item without a readable photo gets the
 // "Photos coming soon" picture (public/placeholders/coming-soon.webp) as its card, cover and viewer slide.
-type Entry = { slug: string; name: string; room: Collection['room']; description: string | null; published: boolean; soon?: boolean };
+// roomThumb: the item cards open on the item's room shot (RM 1 LINK) instead of its front view; the product photos follow
+// in the viewer. Silver Lake (user, 4 Dec 2026: "item thumbnail pakai room hero"): its RM 1 LINK pictures show each piece
+// in the room, and several of its front views are small renders.
+type Entry = { slug: string; name: string; room: Collection['room']; description: string | null; published: boolean; soon?: boolean; roomThumb?: boolean };
 
 export const collectionEntries: Entry[] = [
   { slug: 'doheny', name: 'Doheny', room: 'bedroom', description: 'A low bed with rounded wood edges and a padded headboard, with a night table, dresser and mirror to match.', published: true },
@@ -37,9 +40,9 @@ export const collectionEntries: Entry[] = [
   // so it comes last in the landing page hero and in Collections. Its photo links are Drive files shared inside the
   // company only, so the build cannot read them yet: soon gives the rooms their place now, with the "Photos coming soon"
   // picture on each item until its photos can be read (user, 4 Dec 2026).
-  { slug: 'silver-lake', name: 'Silver Lake', room: 'bedroom', description: null, published: true, soon: true },
-  { slug: 'silver-lake-living', name: 'Silver Lake', room: 'living', description: 'A sofa and armchair framed in sculpted dark wood, with deep, soft seats. Made for the room people actually sit in.', published: true, soon: true },
-  { slug: 'silver-lake-dining', name: 'Silver Lake', room: 'dining', description: null, published: true, soon: true },
+  { slug: 'silver-lake', name: 'Silver Lake', room: 'bedroom', description: null, published: true, soon: true, roomThumb: true },
+  { slug: 'silver-lake-living', name: 'Silver Lake', room: 'living', description: 'A sofa and armchair framed in sculpted dark wood, with deep, soft seats. Made for the room people actually sit in.', published: true, soon: true, roomThumb: true },
+  { slug: 'silver-lake-dining', name: 'Silver Lake', room: 'dining', description: null, published: true, soon: true, roomThumb: true },
   { slug: 'brentwood', name: 'Brentwood', room: 'bedroom', description: null, published: false },
 ];
 
@@ -84,6 +87,7 @@ export function staticCollections(): Collection[] {
         // Without a room shot (LP 1 LINK, or RM 1 LINK in a soon room) the first photo stands in
         hero_image_path: hero ?? gallery.find((g) => !g.cover)?.src ?? null,
         hero_is_room: !!hero,
+        room_thumb: !!c.roomThumb,
         gallery,
         woods,
         sort_order: i + 1,

@@ -8,6 +8,7 @@ export type Collection = {
   gallery?: { src: string; name?: string; folder?: string; code?: string; cover?: boolean; hide?: boolean; spec?: boolean; front?: boolean; finishes?: Record<string, string> }[];
   woods?: string[]; fabrics?: string[]; upholstered?: string[]; shown?: string[]; // static v1 only: swatches on the landing page catalog
   hero_is_room?: boolean; // static v1 only: the hero is a real room shot (LP 1 LINK), not a product photo standing in
+  room_thumb?: boolean; // static v1 only: each item's card shows its room shot (RM 1 LINK) first, then its product photos
 };
 
 export type Product = {
