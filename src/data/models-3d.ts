@@ -140,14 +140,17 @@ const PH_OAK = { OAK: { ...PH('oak_veneer_01'), local: 'NO' } }; // NO = our oak
 const photoWood = (tex: string, label: string, finish: Finish): View3D => ({
   wood: tex, woods: [{ tex, label }], texDots: true, linkWood: PH_OAK, finishes: { [tex]: { gain: NO_GAIN, ...finish } },
 });
-const OAK_VIEW = photoWood('OAK', 'Natural Oak', { base: 'OAK' }); // honey oak: Doheny, Palisades, Calabasas tables, Beechwood dining
+// Natural Oak is our oak (NO) with the gain: Poly Haven's oak_veneer_01 is yellower, and brought to the photos it
+// turned pink and flat (tried on the preview, 4 Dec 2026), so it is no longer used.
+const OAK_VIEW = photoWood('OAK', 'Natural Oak', { base: 'NO' }); // honey oak: Doheny, Calabasas tables, Beechwood dining
 // By file name, first match wins
 const COLLECTION_VIEW: [RegExp, View3D][] = [
-  [/^ca-10[3-6]/, photoWood('AMBER', 'Amber Oak', { base: 'NO', tint: '#d5b789' })], // Calabasas bedroom casegoods
+  [/^ca-10[3-6]/, photoWood('AMBER', 'Amber Oak', { base: 'NO', tint: '#c2a99c' })], // Calabasas bedroom casegoods
   [/^bw-10/, photoWood('WALNUT', 'Walnut', { base: 'DW', tint: '#b18f84' })], // Beechwood bedroom
   [/^za-316/, { wood: 'DW' }], // Zuma dining chair: grey-washed wood in the photo = the sheet's Driftwood
-  [/^za-/, photoWood('WARM', 'Warm Oak', { base: 'NO', tint: '#cdbfb7' })], // Zuma
-  [/^(dh|pa|ca|bw)-/, OAK_VIEW],
+  [/^za-/, photoWood('WARM', 'Warm Oak', { base: 'NO', tint: '#c4aa95' })], // Zuma
+  [/^pa-/, photoWood('OAK', 'Natural Oak', { base: 'NO', tint: '#dfe5ed' })], // Palisades: the same oak, a little paler
+  [/^(dh|ca|bw)-/, OAK_VIEW],
 ];
 export const VIEW_3D: Record<string, View3D> = {
   // dh-201 Doheny Sofa turns by the seating rule (front to back); dh-209 Coffee Table 90° like the casegoods
