@@ -275,27 +275,44 @@ async function setupStudio(mv: MV, camRadius: number) {
   const loader = new T.TextureLoader();
   loader.setCrossOrigin('anonymous');
   const aniso = renderer.capabilities.getMaxAnisotropy?.() ?? 4;
-  // A link that fails leaves the surface in its plain colour (not black)
-  const tex = (url: string, rx: number, ry: number, mat: () => any, plain: number[]) => {
-    const t = loader.load(url, () => scene.queueRender?.(), undefined, () => {
-      const m = mat(); m.map = null; m.color.setRGB(plain[0], plain[1], plain[2]); m.needsUpdate = true; scene.queueRender?.();
-    });
-    Object.assign(t, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: aniso, colorSpace: T.SRGBColorSpace });
-    t.repeat.set(rx, ry);
-    return t;
+  // Studio surface: the Poly Haven texture only as detail around a flat colour (the renders' light floor and warm-grey
+  // wall): colour = flat x mix(1, texel / texture mean, amount). Until the link loads, or if it fails: the flat colour.
+  const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const meanOf = (img: CanvasImageSource) => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+    const g = cv.getContext('2d')!; g.drawImage(img, 0, 0, 32, 32);
+    const d = g.getImageData(0, 0, 32, 32).data, m = [0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) m[k] += lin(d[i + k] / 255);
+    return m.map((v) => Math.max(v / (d.length / 4), 0.02));
   };
-  // floor: speckled concrete, 1.2 m a tile, lifted towards the renders' light grey
-  const floorMat: any = new T.MeshBasicMaterial();
-  floorMat.map = tex(PH_TEX('granular_concrete'), (2 * R) / 1.2, (2 * R) / 1.2, () => floorMat, [0.74, 0.73, 0.71]);
-  floorMat.color.setRGB(1.55, 1.53, 1.5);
-  const floor = new T.Mesh(new T.CircleGeometry(R, 96), floorMat);
+  const surface = (id: string, tileM: number, w: number, h: number, flat: number[], amount: number, extra: object = {}) => {
+    const mat: any = new T.MeshBasicMaterial(extra);
+    mat.color.setRGB(flat[0], flat[1], flat[2]);
+    loader.load(PH_TEX(id), (t: any) => {
+      Object.assign(t, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: aniso, colorSpace: T.SRGBColorSpace });
+      t.repeat.set(w / tileM, h / tileM);
+      let mean = [0.5, 0.5, 0.5];
+      try { mean = meanOf(t.image); } catch { /* keep the guess */ }
+      mat.map = t;
+      mat.color.setRGB(1, 1, 1);
+      mat.onBeforeCompile = (sh: any) => {
+        sh.uniforms.uFlat = { value: flat }; sh.uniforms.uMean = { value: mean }; sh.uniforms.uAmt = { value: amount };
+        sh.fragmentShader = 'uniform vec3 uFlat; uniform vec3 uMean; uniform float uAmt;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+          '#ifdef USE_MAP\n  vec4 texel = texture2D( map, vMapUv );\n  diffuseColor.rgb *= mix( uFlat, uFlat * texel.rgb / uMean, uAmt );\n#endif');
+      };
+      mat.customProgramCacheKey = () => `ts-studio-${id}`;
+      mat.needsUpdate = true;
+      scene.queueRender?.();
+    });
+    return mat;
+  };
+  // floor: speckled concrete, light grey, 0.75 m a tile, specks kept soft
+  const floor = new T.Mesh(new T.CircleGeometry(R, 96), surface('granular_concrete', 0.75, 2 * R, 2 * R, [0.70, 0.69, 0.665], 0.4));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(c.x, y0 - 0.0005, c.z);
-  // wall: warm plaster, 1.6 m a tile
-  const wallMat: any = new T.MeshBasicMaterial({ side: T.BackSide });
-  wallMat.map = tex(PH_TEX('beige_wall_001'), (2 * Math.PI * R) / 1.6, H / 1.6, () => wallMat, [0.6, 0.55, 0.5]);
-  wallMat.color.setRGB(0.93, 0.87, 0.82);
-  const wall = new T.Mesh(new T.CylinderGeometry(R, R, H, 128, 1, true), wallMat);
+  // wall: warm-grey plaster, 1.6 m a tile
+  const wall = new T.Mesh(new T.CylinderGeometry(R, R, H, 128, 1, true),
+    surface('beige_wall_001', 1.6, 2 * Math.PI * R, H, [0.60, 0.555, 0.52], 0.5, { side: T.BackSide }));
   wall.position.set(c.x, y0 + H / 2 - 0.001, c.z);
   scene.add(light, light.target, floor, wall, shadow);
   // model-viewer sets the camera's far plane from the model's framing (about twice the farthest zoom), which cuts off
