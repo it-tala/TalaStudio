@@ -112,11 +112,14 @@ export const WOOD_TEX: Record<string, string> = {
 // - linkWood: finishes whose texture is loaded straight from a Poly Haven link (CC0, not stored on our site), e.g.
 //   Natural Oak = oak_veneer_01 (https://polyhaven.com/a/oak_veneer_01). Falls back to /3d/tex if the link fails.
 export type View3D = { orbit?: [number, number]; env?: string; wood?: string; room?: string; linkWood?: Record<string, LinkTex> };
-export type LinkTex = { col: string; nrm: string; tileM: number }; // URLs with {res} = 1k | 2k; tileM = metres per tile
+// URLs with {res} = 1k | 2k; tileM = metres per tile; rot = turn in radians so the grain runs along U, as in our own
+// wood textures (the GLBs' UVs lay U along each part: rails, posts and stretchers), Poly Haven's oak runs along V
+export type LinkTex = { col: string; nrm: string; tileM: number; rot?: number };
 const PH = (id: string): LinkTex => ({
   col: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/{res}/${id}/${id}_diff_{res}.jpg`,
   nrm: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/{res}/${id}/${id}_nor_gl_{res}.jpg`,
   tileM: 1.8,
+  rot: Math.PI / 2,
 });
 // Doheny's default finish is Pacific Sand (the sheet offers PS, DW, SO, EM): it takes the oak that matches the renders
 const PH_OAK = { PS: PH('oak_veneer_01') };

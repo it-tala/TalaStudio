@@ -249,17 +249,21 @@ function model3d(m: Model3D, alt: string) {
       : [texOnce(mv, `/3d/tex/wood_${f}_1k.jpg`), texOnce(mv, `/3d/tex/wood_${f}_nrm_1k.jpg`)]);
     // A finish linked from Poly Haven (VIEW_3D linkWood): its tile is tileM metres, ours WOOD_TILE_M, so scale to match
     const link = view.linkWood?.[f];
-    let scale = WOOD_SCALE, c, n;
+    let scale = WOOD_SCALE, rot = 0, c, n;
     try {
       if (!link) throw 0;
       const res = sharp ? '2k' : '1k';
       [c, n] = await Promise.all([texOnce(mv, link.col.replaceAll('{res}', res)), texOnce(mv, link.nrm.replaceAll('{res}', res))]);
       scale = WOOD_SCALE * WOOD_TILE_M / link.tileM;
+      rot = link.rot ?? 0;
     } catch { [c, n] = await local(); }
     if (f !== wood) return; // another swatch was picked meanwhile
     mat.pbrMetallicRoughness.baseColorTexture?.setTexture(c);
     mat.normalTexture?.setTexture(n);
-    for (const ti of [mat.pbrMetallicRoughness.baseColorTexture, mat.normalTexture]) ti?.texture?.sampler?.setScale?.({ u: scale, v: scale });
+    for (const ti of [mat.pbrMetallicRoughness.baseColorTexture, mat.normalTexture]) {
+      ti?.texture?.sampler?.setScale?.({ u: scale, v: scale });
+      ti?.texture?.sampler?.setRotation?.(rot || null);
+    }
     mat.pbrMetallicRoughness.setBaseColorFactor([1, 1, 1, 1]);
     mat.pbrMetallicRoughness.setRoughnessFactor(WOOD_ROUGH);
   };
