@@ -111,7 +111,12 @@ export const WOOD_TEX: Record<string, string> = {
 //   shown as a grounded skybox 1 m high, with the product's floor shadow baked in.
 // - linkWood: finishes whose texture is loaded straight from a Poly Haven link (CC0, not stored on our site), e.g.
 //   Natural Oak = oak_veneer_01 (https://polyhaven.com/a/oak_veneer_01). Falls back to /3d/tex if the link fails.
-export type View3D = { orbit?: [number, number]; env?: string; wood?: string; room?: string; linkWood?: Record<string, LinkTex> };
+// - woods: extra finishes shown first in the 3D swatches (tex = a key of linkWood or of /3d/tex/wood_<tex>);
+//   texDots: every swatch dot shows its texture, so dots match the 3D
+export type View3D = {
+  orbit?: [number, number]; env?: string; wood?: string; room?: string; linkWood?: Record<string, LinkTex>;
+  woods?: { tex: string; label: string }[]; texDots?: boolean;
+};
 // URLs with {res} = 1k | 2k; tileM = metres per tile; rot = turn in radians so the grain runs along U, as in our own
 // wood textures (the GLBs' UVs lay U along each part: rails, posts and stretchers), Poly Haven's oak runs along V
 export type LinkTex = { col: string; nrm: string; tileM: number; rot?: number };
@@ -121,11 +126,12 @@ const PH = (id: string): LinkTex => ({
   tileM: 1.8,
   rot: Math.PI / 2,
 });
-// Doheny's default finish is Pacific Sand (the sheet offers PS, DW, SO, EM): it takes the oak that matches the renders
-const PH_OAK = { PS: PH('oak_veneer_01') };
+// The oak of the team's Doheny renders, as its own swatch (OAK) next to the sheet's PS, DW, SO, EM
+const PH_OAK = { OAK: PH('oak_veneer_01') };
+const OAK_SW = [{ tex: 'OAK', label: 'Natural Oak' }];
 export const VIEW_3D: Record<string, View3D> = {
-  'dh-201.glb': { orbit: [-180, 0], env: 'daylight', wood: 'PS', room: 'room_dh-201', linkWood: PH_OAK }, // Doheny Sofa
-  'dh-209.glb': { orbit: [-180, 0], env: 'daylight', wood: 'PS', room: 'room_dh-209', linkWood: PH_OAK }, // Doheny Coffee Table
+  'dh-201.glb': { orbit: [-180, 0], env: 'daylight', wood: 'OAK', room: 'room_dh-201', linkWood: PH_OAK, woods: OAK_SW, texDots: true }, // Doheny Sofa
+  'dh-209.glb': { orbit: [-180, 0], env: 'daylight', wood: 'OAK', room: 'room_dh-209', linkWood: PH_OAK, woods: OAK_SW, texDots: true }, // Doheny Coffee Table
 };
 export const viewOf = (src: string) => VIEW_3D[src.split('/').pop() ?? ''] ?? {};
 

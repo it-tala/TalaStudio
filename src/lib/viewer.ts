@@ -189,7 +189,7 @@ type MV = HTMLElement & {
   getDimensions(): { x: number; y: number; z: number }; minCameraOrbit: string; getCameraOrbit(): { radius: number };
   minFieldOfView: string;
 };
-type Tex = { texture?: { sampler?: { setScale?(s: { u: number; v: number }): void } }; setTexture(t: unknown): void } | null;
+type Tex = { texture?: { sampler?: { setScale?(s: { u: number; v: number }): void; setRotation?(r: number | null): void } }; setTexture(t: unknown): void } | null;
 type Mat = { name: string; normalTexture: Tex; sheenColorFactor?: number[]; setSheenColorFactor?(c: number[]): void; pbrMetallicRoughness: { baseColorTexture: Tex; baseColorFactor: number[]; setBaseColorFactor(c: number[]): void; setRoughnessFactor(r: number): void } };
 // Mean linear brightness of the shared fabric textures, so a fabric swatch's colour lands on the model as on its dot
 const FAB_MEAN: Record<string, number> = { fabric: 0.763, weave: 0.792, suede: 0.707 };
@@ -236,8 +236,16 @@ function model3d(m: Model3D, alt: string) {
   for (const [k, v] of Object.entries(attrs)) mv.setAttribute(k, v);
   // The finish the 3D opens in: the one the visitor picked on the card; else the model's own default (VIEW_3D) when the
   // item offers it; else the card's default
-  const ownWood = view.wood && m.woods.some((w) => w.tex === view.wood) ? view.wood : undefined;
-  let wood = (m.woodChosen ? m.wood : ownWood) ?? m.wood ?? m.woods[0]?.tex;
+  // Swatches: the model's own extra finishes first (VIEW_3D woods, e.g. the oak of the team's renders), then the item's.
+  // With texDots each dot shows its real texture, so the dot matches what the 3D shows.
+  const dotOf = (tex: string, bg: string) => {
+    if (!view.texDots) return bg;
+    const link = view.linkWood?.[tex];
+    return `url(${link ? link.col.replaceAll('{res}', '1k') : `/3d/tex/wood_${tex}_1k.jpg`}) center / 500%`;
+  };
+  const woods = [...(view.woods ?? []).map((w) => ({ ...w, bg: '' })), ...m.woods].map((w) => ({ ...w, bg: dotOf(w.tex, w.bg) }));
+  const ownWood = view.wood && woods.some((w) => w.tex === view.wood) ? view.wood : undefined;
+  let wood = (m.woodChosen ? m.wood : ownWood) ?? m.wood ?? woods[0]?.tex;
   const devPx = () => Math.min(mv.clientWidth || innerWidth, mv.clientHeight || innerHeight) * (devicePixelRatio || 1);
   let sharp = false; // set on load from the slide's real size
   const apply = async () => {
@@ -368,9 +376,9 @@ function model3d(m: Model3D, alt: string) {
     g.append(b);
     return b;
   };
-  if (m.woods.length > 1) {
+  if (woods.length > 1) {
     const g = group('wood', 'Wood');
-    for (const w of m.woods) button(g, w.label, w.bg, w.tex === wood, () => { wood = w.tex; apply(); });
+    for (const w of woods) button(g, w.label, w.bg, w.tex === wood, () => { wood = w.tex; apply(); });
   }
   if (ownKind) {
     const g = group('fabric', 'Fabric');
