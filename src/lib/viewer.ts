@@ -208,6 +208,8 @@ const EXPOSURE = 0.95;
 const WOOD_LUM: Record<string, number> = { PS: 0.676, NO: 0.357, DW: 0.37, SO: 0.111, EM: 0.067, OAK: 0.23 };
 const WOOD_TILE_M = 0.3; // metres of wood in one of our tiles at WOOD_SCALE (for linked textures of another size)
 const WOOD_ROUGH = 0.7; // satin, not glossy (user, 2 Dec 2026)
+const CAM_TH = 30, CAM_PHI = 76; // the fixed studio camera: 30° from the front on the lit side, slightly above
+const TURN_DEG_PER_PX = 0.4; // drag to turn the item
 const LENS_FOV = 27; // degrees: a 50 mm lens on full frame (vertical)
 const MIN_FOV = 14; // degrees, the narrowest view when zoomed in
 const MAX_MAG = 1.5; // screen pixels per texture pixel at the closest zoom
@@ -277,10 +279,14 @@ function model3d(m: Model3D, alt: string) {
   const view = viewOf(m.src);
   const seat = /sofa|arm ?chair|chair|stool|bench/i.test(alt);
   const orbit = view.orbit ?? (seat ? [0, 180] : [-45, 45]);
-  const thMin = `${orbit[0]}deg`, thMax = `${orbit[1]}deg`;
+  // Turntable (user, 4 Dec 2026: "yang bergerak kameranya, bukan item"): the camera, the studio wall and floor stay put;
+  // a drag turns the item itself (model-viewer orientation, yaw). Seen from the camera at CAM_TH, the item shows the
+  // side CAM_TH - yaw, so the turn limits above become yaw limits.
+  const yawMin = CAM_TH - orbit[1], yawMax = CAM_TH - orbit[0];
+  const fixed = `${CAM_TH}deg ${CAM_PHI}deg`;
   const attrs: Record<string, string> = {
     src: m.src, alt, 'camera-controls': '', 'touch-action': 'none', 'interaction-prompt': 'none', 'disable-pan': '',
-    'camera-orbit': '30deg 76deg auto', 'field-of-view': `${LENS_FOV}deg`, 'min-camera-orbit': `${thMin} 10deg auto`, 'max-camera-orbit': `${thMax} 95deg auto`,
+    'camera-orbit': `${fixed} auto`, 'field-of-view': `${LENS_FOV}deg`, 'min-camera-orbit': `${fixed} auto`, 'max-camera-orbit': `${fixed} auto`,
     'min-field-of-view': `${MIN_FOV}deg`, 'interpolation-decay': '120', 'tone-mapping': 'neutral',
     // The studio prompt (user, 4 Dec 2026): warm-grey sweep (CSS backdrop, .m3d model-viewer), product on the floor with
     // a soft contact shadow, one large soft key front-left high, gentle fill right, subtle top, neutral white balance
@@ -412,7 +418,8 @@ function model3d(m: Model3D, alt: string) {
     const sharpGap = hPx / (MAX_MAG * dens * 2 * Math.tan((MIN_FOV / 2) * Math.PI / 180));
     start ||= mv.getCameraOrbit().radius;
     const r = Math.min(outline + sharpGap, start * 0.9);
-    mv.minCameraOrbit = `${thMin} 10deg ${r.toFixed(3)}m`;
+    mv.minCameraOrbit = `${fixed} ${r.toFixed(3)}m`;
+    mv.setAttribute('max-camera-orbit', `${fixed} ${(start * 1.35).toFixed(3)}m`);
   };
   mv.addEventListener('load', () => {
     if (!view.room) castShadow(mv).catch(() => {}); // a real cast shadow on the studio floor (contact shadow stays as AO)
@@ -426,6 +433,38 @@ function model3d(m: Model3D, alt: string) {
     if (!wrap.querySelector('.m3d-g')) wrap.querySelector('.m3d-sw')?.remove();
     Promise.allSettled([apply(), fabrics()]).then(() => wrap.classList.add('ready')); // a failed texture must not hide the model
   });
+  // Drag (one finger or the mouse) turns the item; pinch and wheel still zoom (camera-controls, angles locked).
+  // Arrow keys turn it too. The cast shadow follows, since its light and floor stay fixed in the studio.
+  let yaw = 0;
+  // model-viewer 4.4 calls arRenderer.onUpdateScene() on every orientation change, which throws outside an AR session
+  // (presentedScene is null) and skips the redraw: guard it once, then queue the redraw ourselves
+  const guardAR = () => {
+    const rSym = symOf(mv, 'renderer');
+    const ar = rSym ? (mv as unknown as Record<symbol, any>)[rSym]?.arRenderer : null;
+    if (!ar || ar.__tsGuard) return;
+    const f = ar.onUpdateScene;
+    ar.onUpdateScene = () => { if (ar.presentedScene) f(); };
+    ar.__tsGuard = true;
+  };
+  const turn = (d: number) => {
+    guardAR();
+    yaw = Math.min(yawMax, Math.max(yawMin, yaw + d));
+    mv.setAttribute('orientation', `0deg 0deg ${yaw.toFixed(1)}deg`);
+    const sSym = symOf(mv, 'scene');
+    if (sSym) requestAnimationFrame(() => (mv as unknown as Record<symbol, any>)[sSym]?.queueRender?.());
+  };
+  const pts = new Map<number, number>();
+  mv.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, e.clientX); });
+  mv.addEventListener('pointermove', (e) => {
+    const x0 = pts.get(e.pointerId);
+    if (x0 === undefined || pts.size !== 1) return;
+    turn((e.clientX - x0) * TURN_DEG_PER_PX);
+    pts.set(e.pointerId, e.clientX);
+  });
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave'] as const) mv.addEventListener(t, (e) => pts.delete(e.pointerId));
+  mv.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { turn(e.key === 'ArrowRight' ? 10 : -10); e.preventDefault(); e.stopPropagation(); }
+  }, true);
   // A turned phone or a resized window: the zoom limit follows the new size (the texture set stays)
   const ro = new ResizeObserver(() => { if (mv.model) limitZoom(); });
   ro.observe(mv);
