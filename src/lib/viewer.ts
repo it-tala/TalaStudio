@@ -208,8 +208,8 @@ const EXPOSURE = 0.95;
 const WOOD_LUM: Record<string, number> = { PS: 0.676, NO: 0.357, DW: 0.37, SO: 0.111, EM: 0.067, OAK: 0.23 };
 const WOOD_TILE_M = 0.3; // metres of wood in one of our tiles at WOOD_SCALE (for linked textures of another size)
 const WOOD_ROUGH = 0.7; // satin, not glossy (user, 2 Dec 2026)
-const CAM_TH = 30, CAM_PHI = 76; // the fixed studio camera: 30° from the front on the lit side, slightly above
-const TURN_DEG_PER_PX = 0.4; // drag to turn the item
+const CAM_TH = 30, CAM_PHI = 76; // the camera opens 30° from the front on the lit side, slightly above
+const PHI_MIN = 40, PHI_MAX = 88; // tilt: not over the top of the studio wall, not under the floor
 const LENS_FOV = 27; // degrees: a 50 mm lens on full frame (vertical)
 const MIN_FOV = 14; // degrees, the narrowest view when zoomed in
 const MAX_MAG = 1.5; // screen pixels per texture pixel at the closest zoom
@@ -225,48 +225,88 @@ const texOnce = (mv: MV, url: string) => {
   return texCache.get(url)!;
 };
 
-// The cast shadow of the studio prompt (user, 4 Dec 2026: "perhatikan shadows-nya ... seperti referensi"). model-viewer
-// only draws a contact shadow straight down; the team's renders (and tribu.com) show the product throwing a soft
-// shadow across the floor, away from the key light. So, inside model-viewer's own three.js scene: a directional light
-// used only for its shadow (no light of its own: the studio HDR does the lighting), the frame casting it (glass not:
-// it lets most light through) and a shadow-only floor plane at the model's base. Same three.js copy as model-viewer.
+// The studio in 3D (user, 4 Dec 2026: "yang diputar itu kameranya ... studionya juga bergerak"): inside model-viewer's
+// own three.js scene (same three copy as model-viewer), around the product:
+// - a round room: warm plaster wall (cylinder seen from inside) and a light speckled concrete floor, Poly Haven CC0
+//   textures by link (beige_wall_001, granular_concrete), so the room turns with the camera like a real studio;
+// - the cast shadow of the team's renders: a directional light used only for its shadow (the studio HDR does the
+//   lighting), the frame casting (glass not: it lets most light through), a shadow-only plane on the floor.
+// The model only casts: receiving its own shadow map gave speckled acne inside boxes (user, night table).
 const KEY_DIR = [0.62, 0.78, 0.45]; // towards the key light: right, up, front (the HDR's key softbox)
+const PH_TEX = (id: string) => `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/${id}/${id}_diff_1k.jpg`;
 const symOf = (o: object, name: string) => {
   for (let p: object | null = o; p; p = Object.getPrototypeOf(p)) {
     const s = Object.getOwnPropertySymbols(p).find((x) => x.description === name);
     if (s) return s;
   }
 };
-async function castShadow(mv: MV) {
+async function setupStudio(mv: MV, camRadius: number) {
   // @ts-expect-error three ships no types here; it is the copy model-viewer itself imports
   const T: any = await import('three');
   const sSym = symOf(mv, 'scene'), rSym = symOf(mv, 'renderer');
   if (!sSym || !rSym) return;
   const scene = (mv as unknown as Record<symbol, any>)[sSym], renderer = (mv as unknown as Record<symbol, any>)[rSym]?.threeRenderer;
-  if (!scene?.isScene || !renderer || scene.userData.tsCast) return;
-  scene.userData.tsCast = true;
+  if (!scene?.isScene || !renderer || scene.userData.tsStudio) return;
+  scene.userData.tsStudio = true;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   const pivot = scene.children[0];
   const box = new T.Box3().setFromObject(pivot), size = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3());
-  pivot.traverse((o: any) => { if (o.isMesh) o.castShadow = !/GLASS/i.test(o.material?.name ?? ''); });
+  pivot.traverse((o: any) => { if (o.isMesh) { o.castShadow = !/GLASS/i.test(o.material?.name ?? ''); o.receiveShadow = false; } });
+  const y0 = box.min.y;
+  // cast shadow
   const span = Math.max(size.x, size.y, size.z) * 1.6;
   const light = new T.DirectionalLight(0xffffff, 0.0001);
-  light.position.set(c.x + KEY_DIR[0] * span * 2, box.min.y + KEY_DIR[1] * span * 2, c.z + KEY_DIR[2] * span * 2);
-  light.target.position.set(c.x, box.min.y, c.z);
+  light.position.set(c.x + KEY_DIR[0] * span * 2, y0 + KEY_DIR[1] * span * 2, c.z + KEY_DIR[2] * span * 2);
+  light.target.position.set(c.x, y0, c.z);
   light.castShadow = true;
   light.shadow.mapSize.set(2048, 2048);
   light.shadow.radius = 9; // soft edges, like a big softbox
   light.shadow.bias = -0.0004;
   light.shadow.normalBias = 0.01;
-  const cam = light.shadow.camera;
-  Object.assign(cam, { left: -span * 1.5, right: span * 1.5, top: span * 1.5, bottom: -span * 1.5, near: 0.01, far: span * 6 });
-  cam.updateProjectionMatrix();
-  const floor = new T.Mesh(new T.PlaneGeometry(span * 8, span * 8), new T.ShadowMaterial({ opacity: 0.26 }));
+  Object.assign(light.shadow.camera, { left: -span * 1.5, right: span * 1.5, top: span * 1.5, bottom: -span * 1.5, near: 0.01, far: span * 6 });
+  light.shadow.camera.updateProjectionMatrix();
+  const shadow = new T.Mesh(new T.PlaneGeometry(span * 8, span * 8), new T.ShadowMaterial({ opacity: 0.26 }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(c.x, y0 + 0.001, c.z);
+  shadow.receiveShadow = true;
+  // the room: radius past the farthest the camera may go, wall height to clear the view
+  const R = camRadius * 1.5 + Math.max(size.x, size.z), H = R * 0.9;
+  const loader = new T.TextureLoader();
+  loader.setCrossOrigin('anonymous');
+  const aniso = renderer.capabilities.getMaxAnisotropy?.() ?? 4;
+  // A link that fails leaves the surface in its plain colour (not black)
+  const tex = (url: string, rx: number, ry: number, mat: () => any, plain: number[]) => {
+    const t = loader.load(url, () => scene.queueRender?.(), undefined, () => {
+      const m = mat(); m.map = null; m.color.setRGB(plain[0], plain[1], plain[2]); m.needsUpdate = true; scene.queueRender?.();
+    });
+    Object.assign(t, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: aniso, colorSpace: T.SRGBColorSpace });
+    t.repeat.set(rx, ry);
+    return t;
+  };
+  // floor: speckled concrete, 1.2 m a tile, lifted towards the renders' light grey
+  const floorMat: any = new T.MeshBasicMaterial();
+  floorMat.map = tex(PH_TEX('granular_concrete'), (2 * R) / 1.2, (2 * R) / 1.2, () => floorMat, [0.74, 0.73, 0.71]);
+  floorMat.color.setRGB(1.55, 1.53, 1.5);
+  const floor = new T.Mesh(new T.CircleGeometry(R, 96), floorMat);
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(c.x, box.min.y + 0.0005, c.z);
-  floor.receiveShadow = true;
-  scene.add(light, light.target, floor);
+  floor.position.set(c.x, y0 - 0.0005, c.z);
+  // wall: warm plaster, 1.6 m a tile
+  const wallMat: any = new T.MeshBasicMaterial({ side: T.BackSide });
+  wallMat.map = tex(PH_TEX('beige_wall_001'), (2 * Math.PI * R) / 1.6, H / 1.6, () => wallMat, [0.6, 0.55, 0.5]);
+  wallMat.color.setRGB(0.93, 0.87, 0.82);
+  const wall = new T.Mesh(new T.CylinderGeometry(R, R, H, 128, 1, true), wallMat);
+  wall.position.set(c.x, y0 + H / 2 - 0.001, c.z);
+  scene.add(light, light.target, floor, wall, shadow);
+  // model-viewer sets the camera's far plane from the model's framing (about twice the farthest zoom), which cuts off
+  // the far side of the room: keep it past the room whenever model-viewer updates the projection
+  const cam = scene.camera, far = (camRadius + R) * 1.15;
+  if (cam?.updateProjectionMatrix && !cam.userData.tsFar) {
+    cam.userData.tsFar = true;
+    const update = cam.updateProjectionMatrix.bind(cam);
+    cam.updateProjectionMatrix = () => { if (cam.far < far) cam.far = far; update(); };
+    cam.updateProjectionMatrix();
+  }
   scene.queueRender?.();
 }
 
@@ -279,19 +319,16 @@ function model3d(m: Model3D, alt: string) {
   const view = viewOf(m.src);
   const seat = /sofa|arm ?chair|chair|stool|bench/i.test(alt);
   const orbit = view.orbit ?? (seat ? [0, 180] : [-45, 45]);
-  // Turntable (user, 4 Dec 2026: "yang bergerak kameranya, bukan item"): the camera, the studio wall and floor stay put;
-  // a drag turns the item itself (model-viewer orientation, yaw). Seen from the camera at CAM_TH, the item shows the
-  // side CAM_TH - yaw, so the turn limits above become yaw limits.
-  const yawMin = CAM_TH - orbit[1], yawMax = CAM_TH - orbit[0];
-  const fixed = `${CAM_TH}deg ${CAM_PHI}deg`;
+  // The camera turns round the item, and the studio room (setupStudio) turns with it, as in a real studio
+  const thMin = `${orbit[0]}deg`, thMax = `${orbit[1]}deg`;
   const attrs: Record<string, string> = {
     src: m.src, alt, 'camera-controls': '', 'touch-action': 'none', 'interaction-prompt': 'none', 'disable-pan': '',
-    'camera-orbit': `${fixed} auto`, 'field-of-view': `${LENS_FOV}deg`, 'min-camera-orbit': `${fixed} auto`, 'max-camera-orbit': `${fixed} auto`,
+    'camera-orbit': `${CAM_TH}deg ${CAM_PHI}deg auto`, 'field-of-view': `${LENS_FOV}deg`, 'min-camera-orbit': `${thMin} ${PHI_MIN}deg auto`, 'max-camera-orbit': `${thMax} ${PHI_MAX}deg auto`,
     'min-field-of-view': `${MIN_FOV}deg`, 'interpolation-decay': '120', 'tone-mapping': 'neutral',
     // The studio prompt (user, 4 Dec 2026): warm-grey sweep (CSS backdrop, .m3d model-viewer), product on the floor with
     // a soft contact shadow, one large soft key front-left high, gentle fill right, subtle top, neutral white balance
     // (studio_grey.hdr, scripts/3d/make_studio_grey_hdr.py); camera 30° from the front on the lit side, 50 mm. The light
-    // comes from the front-right as in the team's renders, so castShadow() throws the shadow to the left on the floor.
+    // comes from the front-right as in the team's renders, so setupStudio() throws the shadow to the left on the floor.
     'environment-image': `/3d/env/${view.env ?? 'studio_grey'}.hdr`,
     exposure: String(EXPOSURE), 'shadow-intensity': '0.6', 'shadow-softness': '0.5', loading: 'eager',
   };
@@ -418,13 +455,13 @@ function model3d(m: Model3D, alt: string) {
     const sharpGap = hPx / (MAX_MAG * dens * 2 * Math.tan((MIN_FOV / 2) * Math.PI / 180));
     start ||= mv.getCameraOrbit().radius;
     const r = Math.min(outline + sharpGap, start * 0.9);
-    mv.minCameraOrbit = `${fixed} ${r.toFixed(3)}m`;
-    mv.setAttribute('max-camera-orbit', `${fixed} ${(start * 1.35).toFixed(3)}m`);
+    mv.minCameraOrbit = `${thMin} ${PHI_MIN}deg ${r.toFixed(3)}m`;
+    mv.setAttribute('max-camera-orbit', `${thMax} ${PHI_MAX}deg ${(start * 1.35).toFixed(3)}m`); // stays inside the studio room
   };
   mv.addEventListener('load', () => {
-    if (!view.room) castShadow(mv).catch(() => {}); // a real cast shadow on the studio floor (contact shadow stays as AO)
     sharp = devPx() >= SHARP_PX;
     limitZoom();
+    if (!view.room) setupStudio(mv, start * 1.35).catch(() => {}); // the 3D studio room + cast shadow
     const has = (n: string) => mv.model?.materials.some((x) => x.name === n);
     if (!has('TS_WOOD')) wrap.querySelector('.m3d-g-wood')?.remove();
     if (!fabParts.some(([name]) => has(name))) wrap.querySelector('.m3d-g-fabric')?.remove();
@@ -433,38 +470,6 @@ function model3d(m: Model3D, alt: string) {
     if (!wrap.querySelector('.m3d-g')) wrap.querySelector('.m3d-sw')?.remove();
     Promise.allSettled([apply(), fabrics()]).then(() => wrap.classList.add('ready')); // a failed texture must not hide the model
   });
-  // Drag (one finger or the mouse) turns the item; pinch and wheel still zoom (camera-controls, angles locked).
-  // Arrow keys turn it too. The cast shadow follows, since its light and floor stay fixed in the studio.
-  let yaw = 0;
-  // model-viewer 4.4 calls arRenderer.onUpdateScene() on every orientation change, which throws outside an AR session
-  // (presentedScene is null) and skips the redraw: guard it once, then queue the redraw ourselves
-  const guardAR = () => {
-    const rSym = symOf(mv, 'renderer');
-    const ar = rSym ? (mv as unknown as Record<symbol, any>)[rSym]?.arRenderer : null;
-    if (!ar || ar.__tsGuard) return;
-    const f = ar.onUpdateScene;
-    ar.onUpdateScene = () => { if (ar.presentedScene) f(); };
-    ar.__tsGuard = true;
-  };
-  const turn = (d: number) => {
-    guardAR();
-    yaw = Math.min(yawMax, Math.max(yawMin, yaw + d));
-    mv.setAttribute('orientation', `0deg 0deg ${yaw.toFixed(1)}deg`);
-    const sSym = symOf(mv, 'scene');
-    if (sSym) requestAnimationFrame(() => (mv as unknown as Record<symbol, any>)[sSym]?.queueRender?.());
-  };
-  const pts = new Map<number, number>();
-  mv.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, e.clientX); });
-  mv.addEventListener('pointermove', (e) => {
-    const x0 = pts.get(e.pointerId);
-    if (x0 === undefined || pts.size !== 1) return;
-    turn((e.clientX - x0) * TURN_DEG_PER_PX);
-    pts.set(e.pointerId, e.clientX);
-  });
-  for (const t of ['pointerup', 'pointercancel', 'pointerleave'] as const) mv.addEventListener(t, (e) => pts.delete(e.pointerId));
-  mv.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { turn(e.key === 'ArrowRight' ? 10 : -10); e.preventDefault(); e.stopPropagation(); }
-  }, true);
   // A turned phone or a resized window: the zoom limit follows the new size (the texture set stays)
   const ro = new ResizeObserver(() => { if (mv.model) limitZoom(); });
   ro.observe(mv);
