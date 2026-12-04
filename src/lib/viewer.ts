@@ -215,7 +215,10 @@ const SHARP_PX = 900; // slide side in device pixels from which the 2k textures 
 const STUDIO = '/3d/env/studio.hdr';
 let mvLoad: Promise<unknown> | null = null;
 const texCache = new Map<string, Promise<unknown>>();
-const texOnce = (mv: MV, url: string) => { if (!texCache.has(url)) texCache.set(url, mv.createTexture(url)); return texCache.get(url)!; };
+const texOnce = (mv: MV, url: string) => {
+  if (!texCache.has(url)) { const p = mv.createTexture(url); p.catch(() => {}); texCache.set(url, p); } // a failed link is handled by the caller
+  return texCache.get(url)!;
+};
 
 function model3d(m: Model3D, alt: string) {
   mvLoad ??= import('@google/model-viewer');
@@ -252,11 +255,12 @@ function model3d(m: Model3D, alt: string) {
     const mat = mv.model?.materials.find((x) => x.name === 'TS_WOOD');
     if (!mat || !wood) return;
     const f = wood;
-    const local = () => Promise.all(sharp
-      ? [texOnce(mv, `/3d/tex/wood_${f}.jpg`), texOnce(mv, `/3d/tex/wood_${f}_nrm_2k.jpg`)]
-      : [texOnce(mv, `/3d/tex/wood_${f}_1k.jpg`), texOnce(mv, `/3d/tex/wood_${f}_nrm_1k.jpg`)]);
     // A finish linked from Poly Haven (VIEW_3D linkWood): its tile is tileM metres, ours WOOD_TILE_M, so scale to match
     const link = view.linkWood?.[f];
+    const lf = link?.local ?? f;
+    const local = () => Promise.all(sharp
+      ? [texOnce(mv, `/3d/tex/wood_${lf}.jpg`), texOnce(mv, `/3d/tex/wood_${lf}_nrm_2k.jpg`)]
+      : [texOnce(mv, `/3d/tex/wood_${lf}_1k.jpg`), texOnce(mv, `/3d/tex/wood_${lf}_nrm_1k.jpg`)]);
     let scale = WOOD_SCALE, rot = 0, c, n;
     try {
       if (!link) throw 0;
@@ -350,7 +354,7 @@ function model3d(m: Model3D, alt: string) {
     own = nearestOwn();
     wrap.querySelectorAll<HTMLButtonElement>('.m3d-g-fabric button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fabric === own)));
     if (!wrap.querySelector('.m3d-g')) wrap.querySelector('.m3d-sw')?.remove();
-    Promise.all([apply(), fabrics()]).then(() => wrap.classList.add('ready'));
+    Promise.allSettled([apply(), fabrics()]).then(() => wrap.classList.add('ready')); // a failed texture must not hide the model
   });
   // A turned phone or a resized window: the zoom limit follows the new size (the texture set stays)
   const ro = new ResizeObserver(() => { if (mv.model) limitZoom(); });

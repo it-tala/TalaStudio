@@ -119,7 +119,7 @@ export type View3D = {
 };
 // URLs with {res} = 1k | 2k; tileM = metres per tile; rot = turn in radians so the grain runs along U, as in our own
 // wood textures (the GLBs' UVs lay U along each part: rails, posts and stretchers), Poly Haven's oak runs along V
-export type LinkTex = { col: string; nrm: string; tileM: number; rot?: number };
+export type LinkTex = { col: string; nrm: string; tileM: number; rot?: number; local?: string }; // local: /3d/tex finish used if the link fails
 const PH = (id: string): LinkTex => ({
   col: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/{res}/${id}/${id}_diff_{res}.jpg`,
   nrm: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/{res}/${id}/${id}_nor_gl_{res}.jpg`,
@@ -127,7 +127,7 @@ const PH = (id: string): LinkTex => ({
   rot: Math.PI / 2,
 });
 // The oak of the team's Doheny renders, as its own swatch (OAK) next to the sheet's PS, DW, SO, EM
-const PH_OAK = { OAK: PH('oak_veneer_01') };
+const PH_OAK = { OAK: { ...PH('oak_veneer_01'), local: 'NO' } }; // NO = our oak matched to the same renders
 const OAK_SW = [{ tex: 'OAK', label: 'Natural Oak' }];
 export const VIEW_3D: Record<string, View3D> = {
   'dh-201.glb': { orbit: [-180, 0], env: 'daylight', wood: 'OAK', room: 'room_dh-201', linkWood: PH_OAK, woods: OAK_SW, texDots: true }, // Doheny Sofa
