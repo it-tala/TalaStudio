@@ -7,8 +7,8 @@
 // html: a page of text in place of a picture (the item's spec page, built by ItemCatalog from the sheet's data)
 // model: a 3D model in place of a picture (the item's first slide when it has one, see src/data/models-3d.ts)
 // tex: the model's texture density and fabric textures (TEX_3D in src/data/models-3d.ts), for the zoom limit and the 2k swap
-import { FABRIC_3D, type Fabric3D } from '../data/models-3d';
-export type Model3D = { src: string; woods: { tex: string; label: string; bg: string }[]; wood?: string; tex?: { d: [number, number]; fab?: Record<string, string> }; fabrics?: Fabric3D[] };
+import { FABRIC_3D, viewOf, type Fabric3D } from '../data/models-3d';
+export type Model3D = { src: string; woods: { tex: string; label: string; bg: string }[]; wood?: string; woodChosen?: boolean; tex?: { d: [number, number]; fab?: Record<string, string> }; fabrics?: Fabric3D[] };
 export type ViewerSlide = { src: string; alt: string; bg?: string | null; name?: string; info?: string; link?: { href: string; text: string }; html?: string; model?: Model3D };
 export type ViewerOptions = {
   slides: ViewerSlide[];
@@ -220,14 +220,21 @@ function model3d(m: Model3D, alt: string) {
   mvLoad ??= import('@google/model-viewer');
   const wrap = el('div', { className: 'm3d' });
   const mv = document.createElement('model-viewer') as MV;
+  // Per-model view (VIEW_3D): a limited turn (front to back) and the daylight lighting for the Doheny sofa / coffee table
+  const view = viewOf(m.src);
+  const thMin = view.orbit ? `${view.orbit[0]}deg` : 'auto', thMax = view.orbit ? `${view.orbit[1]}deg` : 'auto';
   const attrs: Record<string, string> = {
     src: m.src, alt, 'camera-controls': '', 'touch-action': 'none', 'interaction-prompt': 'none', 'disable-pan': '',
-    'camera-orbit': '-30deg 75deg auto', 'min-camera-orbit': 'auto 10deg auto', 'max-camera-orbit': 'auto 95deg auto',
-    'min-field-of-view': `${MIN_FOV}deg`, 'interpolation-decay': '120', 'tone-mapping': 'neutral', 'environment-image': STUDIO,
-    exposure: '0.95', 'shadow-intensity': '1', 'shadow-softness': '0.4', loading: 'eager',
+    'camera-orbit': '-30deg 75deg auto', 'min-camera-orbit': `${thMin} 10deg auto`, 'max-camera-orbit': `${thMax} 95deg auto`,
+    'min-field-of-view': `${MIN_FOV}deg`, 'interpolation-decay': '120', 'tone-mapping': 'neutral',
+    'environment-image': view.env ? `/3d/env/${view.env}.hdr` : STUDIO,
+    exposure: '0.95', 'shadow-intensity': '1', 'shadow-softness': view.env ? '0.55' : '0.4', loading: 'eager',
   };
   for (const [k, v] of Object.entries(attrs)) mv.setAttribute(k, v);
-  let wood = m.wood ?? m.woods[0]?.tex;
+  // The finish the 3D opens in: the one the visitor picked on the card; else the model's own default (VIEW_3D) when the
+  // item offers it; else the card's default
+  const ownWood = view.wood && m.woods.some((w) => w.tex === view.wood) ? view.wood : undefined;
+  let wood = (m.woodChosen ? m.wood : ownWood) ?? m.wood ?? m.woods[0]?.tex;
   const devPx = () => Math.min(mv.clientWidth || innerWidth, mv.clientHeight || innerHeight) * (devicePixelRatio || 1);
   let sharp = false; // set on load from the slide's real size
   const apply = async () => {
@@ -244,10 +251,11 @@ function model3d(m: Model3D, alt: string) {
     mat.pbrMetallicRoughness.setBaseColorFactor([1, 1, 1, 1]);
     mat.pbrMetallicRoughness.setRoughnessFactor(WOOD_ROUGH);
   };
-  // Fabric: the GLB carries 1k; sharp screens get the 2k copy of the same weave (same UVs, same colour factor)
+  // Fabric: 1k on small screens, 2k on sharp ones, the same weave (same UVs, same colour factor)
   const fabTex = (kind: string) => Promise.all([texOnce(mv, `/3d/tex/${kind}_col_${sharp ? '2k' : '1k'}.jpg`), texOnce(mv, `/3d/tex/${kind}_nrm_${sharp ? '2k' : '1k'}.jpg`)]);
+  // Always from public/3d/tex (1k or 2k), so phones get the same weave as big screens (the GLBs may embed an older one)
   const fabrics = async () => {
-    if (!sharp || !m.tex?.fab) return;
+    if (!m.tex?.fab) return;
     await Promise.all(Object.entries(m.tex.fab).map(async ([name, kind]) => {
       const mat = mv.model?.materials.find((x) => x.name === name);
       if (!mat) return;
@@ -307,7 +315,7 @@ function model3d(m: Model3D, alt: string) {
     const sharpGap = hPx / (MAX_MAG * dens * 2 * Math.tan((MIN_FOV / 2) * Math.PI / 180));
     start ||= mv.getCameraOrbit().radius;
     const r = Math.min(outline + sharpGap, start * 0.9);
-    mv.minCameraOrbit = `auto 10deg ${r.toFixed(3)}m`;
+    mv.minCameraOrbit = `${thMin} 10deg ${r.toFixed(3)}m`;
   };
   mv.addEventListener('load', () => {
     sharp = devPx() >= SHARP_PX;

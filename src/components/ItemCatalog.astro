@@ -88,7 +88,7 @@ const specData = (it: { name: string; folder: string }) => {
           {woods.length > 0 && (
             <div class="cat-swatches">
               <span role="group" aria-label="Wood">
-                {woods.map((w) => <button type="button" class="sw" data-wood={finishSlug(w)} data-label={w} aria-pressed={w === shownWood ? 'true' : 'false'} aria-label={w} title={w} style={`--sw:${swatch(w)}`}></button>)}
+                {woods.map((w) => <button type="button" class="sw" data-wood={finishSlug(w)} data-label={w} data-shown={w === shownWood ? '' : undefined} aria-pressed={w === shownWood ? 'true' : 'false'} aria-label={w} title={w} style={`--sw:${swatch(w)}`}></button>)}
               </span>
               {it.fabrics.length > 0 && (
                 <span role="group" aria-label="Fabric">
@@ -153,6 +153,7 @@ const specData = (it: { name: string; folder: string }) => {
         tex: li.dataset.tex ? JSON.parse(li.dataset.tex) : undefined,
         woods: woodSw.map((s) => ({ tex: WOOD_TEX[s.dataset.wood!], label: s.dataset.label ?? '', bg: s.style.getPropertyValue('--sw') })),
         wood: picked ? WOOD_TEX[picked.dataset.wood!] : 'NO',
+        woodChosen: !!picked && !picked.hasAttribute('data-shown'), // a finish the visitor picked on the card (not the card's default)
         fabrics: sec.dataset.fabrics ? JSON.parse(sec.dataset.fabrics) : undefined, // TS FABRIC SCHEDULE, read at build
       } : null;
       openViewer({
