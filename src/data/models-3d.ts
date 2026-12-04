@@ -130,8 +130,8 @@ const PH = (id: string): LinkTex => ({
 const PH_OAK = { OAK: { ...PH('oak_veneer_01'), local: 'NO' } }; // NO = our oak matched to the same renders
 const OAK_SW = [{ tex: 'OAK', label: 'Natural Oak' }];
 export const VIEW_3D: Record<string, View3D> = {
-  'dh-201.glb': { orbit: [-180, 0], env: 'daylight', wood: 'OAK', room: 'room_dh-201', linkWood: PH_OAK, woods: OAK_SW, texDots: true }, // Doheny Sofa
-  'dh-209.glb': { orbit: [-180, 0], env: 'daylight', wood: 'OAK', room: 'room_dh-209', linkWood: PH_OAK, woods: OAK_SW, texDots: true }, // Doheny Coffee Table
+  'dh-201.glb': { wood: 'OAK', linkWood: PH_OAK, woods: OAK_SW, texDots: true }, // Doheny Sofa; turns by the seating rule (front to back)
+  'dh-209.glb': { wood: 'OAK', linkWood: PH_OAK, woods: OAK_SW, texDots: true }, // Doheny Coffee Table; turns 90° like the casegoods
 };
 export const viewOf = (src: string) => VIEW_3D[src.split('/').pop() ?? ''] ?? {};
 

@@ -203,6 +203,9 @@ const lab = ([r, g, b]: number[]) => {
 const fabricFactor = (f: Fabric3D) => [...linear(f.color).map((c) => Math.min(1, c / FAB_MEAN[f.kind])), 1];
 
 const WOOD_SCALE = 1.8; // texture repeats per UV unit: one tile is about 30 cm of wood, as in the Doheny renders
+const EXPOSURE = 0.95;
+// Linear luminance of each wood texture as seen (scripts: mean of wood_<f>_1k.jpg; OAK = Poly Haven oak_veneer_01)
+const WOOD_LUM: Record<string, number> = { PS: 0.676, NO: 0.357, DW: 0.37, SO: 0.111, EM: 0.067, OAK: 0.23 };
 const WOOD_TILE_M = 0.3; // metres of wood in one of our tiles at WOOD_SCALE (for linked textures of another size)
 const WOOD_ROUGH = 0.7; // satin, not glossy (user, 2 Dec 2026)
 const MIN_FOV = 14; // degrees, the narrowest view when zoomed in
@@ -212,7 +215,6 @@ const SHARP_PX = 900; // slide side in device pixels from which the 2k textures 
 // weak fill right, top and rim), made in Blender by scripts/3d/make_studio_hdr.py, 1 MB, fetched once. With the
 // neutral tone mapping the finish colours stay true while the shapes get a lit side, a shadow side and soft gradients
 // on the rounded edges; the ground shadow is a little tighter than before (softness 0.4).
-const STUDIO = '/3d/env/studio.hdr';
 let mvLoad: Promise<unknown> | null = null;
 const texCache = new Map<string, Promise<unknown>>();
 const texOnce = (mv: MV, url: string) => {
@@ -224,17 +226,22 @@ function model3d(m: Model3D, alt: string) {
   mvLoad ??= import('@google/model-viewer');
   const wrap = el('div', { className: 'm3d' });
   const mv = document.createElement('model-viewer') as MV;
-  // Per-model view (VIEW_3D): a limited turn (front to back) and the daylight lighting for the Doheny sofa / coffee table
+  // The turn (user, 4 Dec 2026): 90° (-45° to 45°) for every item but seating; sofas, armchairs and chairs turn from the
+  // front round the lit (left) side to the back (180°). VIEW_3D orbit overrides for one model.
   const view = viewOf(m.src);
-  const thMin = view.orbit ? `${view.orbit[0]}deg` : 'auto', thMax = view.orbit ? `${view.orbit[1]}deg` : 'auto';
+  const seat = /sofa|arm ?chair|chair|stool|bench/i.test(alt);
+  const orbit = view.orbit ?? (seat ? [-180, 0] : [-45, 45]);
+  const thMin = `${orbit[0]}deg`, thMax = `${orbit[1]}deg`;
   const attrs: Record<string, string> = {
     src: m.src, alt, 'camera-controls': '', 'touch-action': 'none', 'interaction-prompt': 'none', 'disable-pan': '',
     'camera-orbit': '-30deg 75deg auto', 'min-camera-orbit': `${thMin} 10deg auto`, 'max-camera-orbit': `${thMax} 95deg auto`,
     'min-field-of-view': `${MIN_FOV}deg`, 'interpolation-decay': '120', 'tone-mapping': 'neutral',
-    'environment-image': view.env ? `/3d/env/${view.env}.hdr` : STUDIO,
-    exposure: '0.95', 'shadow-intensity': '1', 'shadow-softness': view.env ? '0.55' : '0.4', loading: 'eager',
+    // Grey studio (CSS backdrop, .m3d model-viewer) lit like the team's renders: daylight.hdr, a soft key from the
+    // front-left; the product stands on the studio floor with a soft contact shadow (like tribu.com's viewer)
+    'environment-image': `/3d/env/${view.env ?? 'daylight'}.hdr`,
+    exposure: String(EXPOSURE), 'shadow-intensity': '1', 'shadow-softness': '0.75', loading: 'eager',
   };
-  // Wall and floor behind the product (the shadow is baked into the room's floor, so model-viewer's own is off)
+  // A wall-and-floor room behind the product, only where a model asks for it (VIEW_3D room)
   if (view.room) Object.assign(attrs, { 'skybox-image': `/3d/env/${view.room}.jpg`, 'skybox-height': '1m', 'shadow-intensity': '0' });
   for (const [k, v] of Object.entries(attrs)) mv.setAttribute(k, v);
   // The finish the 3D opens in: the one the visitor picked on the card; else the model's own default (VIEW_3D) when the
@@ -249,6 +256,15 @@ function model3d(m: Model3D, alt: string) {
   const woods = [...(view.woods ?? []).map((w) => ({ ...w, bg: '' })), ...m.woods].map((w) => ({ ...w, bg: dotOf(w.tex, w.bg) }));
   const ownWood = view.wood && woods.some((w) => w.tex === view.wood) ? view.wood : undefined;
   let wood = (m.woodChosen ? m.wood : ownWood) ?? m.wood ?? woods[0]?.tex;
+  // Mix and match can go very dark (Ember or Smoked Oak with Navy or Olive): lift the exposure as the picked wood and
+  // fabric get darker, so a dark set still shows its grain and weave. Luminance = linear mean of each texture as seen.
+  let fabLum: number | undefined; // the picked fabric's luminance as seen (undefined: no fabric)
+  const relight = () => {
+    const link = wood ? view.linkWood?.[wood] : undefined;
+    const w = WOOD_LUM[link ? 'OAK' : wood ?? ''] ?? 0.3;
+    const lum = fabLum === undefined ? w : 0.5 * w + 0.5 * fabLum;
+    mv.setAttribute('exposure', (EXPOSURE * Math.min(1.4, Math.max(1, (0.3 / Math.max(lum, 0.02)) ** 0.25))).toFixed(3));
+  };
   const devPx = () => Math.min(mv.clientWidth || innerWidth, mv.clientHeight || innerHeight) * (devicePixelRatio || 1);
   let sharp = false; // set on load from the slide's real size
   const apply = async () => {
@@ -276,6 +292,7 @@ function model3d(m: Model3D, alt: string) {
       ti?.texture?.sampler?.setScale?.({ u: scale, v: scale });
       ti?.texture?.sampler?.setRotation?.(rot || null);
     }
+    relight();
     mat.pbrMetallicRoughness.setBaseColorFactor([1, 1, 1, 1]);
     mat.pbrMetallicRoughness.setRoughnessFactor(WOOD_ROUGH);
   };
@@ -319,6 +336,10 @@ function model3d(m: Model3D, alt: string) {
       const sheen = f ? linear(f.color) : ownSheen.get(name);
       if (sheen && ownSheen.has(name)) mat.setSheenColorFactor?.(sheen);
     }));
+    if (pick !== fabric) return;
+    const mainKind = m.tex?.fab?.TS_FABRIC ?? fabParts[0]?.[1];
+    const rgb = f ? linear(f.color) : (ownFactor.get('TS_FABRIC') ?? ownFactor.get(fabParts[0]?.[0] ?? ''))?.slice(0, 3).map((v) => v * (mainKind ? FAB_MEAN[mainKind] : 0.79));
+    if (rgb) { fabLum = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]; relight(); }
   };
   // The swatch nearest the team's fabric: same kind first, then the closest colour
   const nearestOwn = () => {
