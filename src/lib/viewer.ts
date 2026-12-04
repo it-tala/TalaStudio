@@ -203,6 +203,7 @@ const lab = ([r, g, b]: number[]) => {
 const fabricFactor = (f: Fabric3D) => [...linear(f.color).map((c) => Math.min(1, c / FAB_MEAN[f.kind])), 1];
 
 const WOOD_SCALE = 1.8; // texture repeats per UV unit: one tile is about 30 cm of wood, as in the Doheny renders
+const WOOD_TILE_M = 0.3; // metres of wood in one of our tiles at WOOD_SCALE (for linked textures of another size)
 const WOOD_ROUGH = 0.7; // satin, not glossy (user, 2 Dec 2026)
 const MIN_FOV = 14; // degrees, the narrowest view when zoomed in
 const MAX_MAG = 1.5; // screen pixels per texture pixel at the closest zoom
@@ -243,13 +244,22 @@ function model3d(m: Model3D, alt: string) {
     const mat = mv.model?.materials.find((x) => x.name === 'TS_WOOD');
     if (!mat || !wood) return;
     const f = wood;
-    const [c, n] = await Promise.all(sharp
+    const local = () => Promise.all(sharp
       ? [texOnce(mv, `/3d/tex/wood_${f}.jpg`), texOnce(mv, `/3d/tex/wood_${f}_nrm_2k.jpg`)]
       : [texOnce(mv, `/3d/tex/wood_${f}_1k.jpg`), texOnce(mv, `/3d/tex/wood_${f}_nrm_1k.jpg`)]);
+    // A finish linked from Poly Haven (VIEW_3D linkWood): its tile is tileM metres, ours WOOD_TILE_M, so scale to match
+    const link = view.linkWood?.[f];
+    let scale = WOOD_SCALE, c, n;
+    try {
+      if (!link) throw 0;
+      const res = sharp ? '2k' : '1k';
+      [c, n] = await Promise.all([texOnce(mv, link.col.replaceAll('{res}', res)), texOnce(mv, link.nrm.replaceAll('{res}', res))]);
+      scale = WOOD_SCALE * WOOD_TILE_M / link.tileM;
+    } catch { [c, n] = await local(); }
     if (f !== wood) return; // another swatch was picked meanwhile
     mat.pbrMetallicRoughness.baseColorTexture?.setTexture(c);
     mat.normalTexture?.setTexture(n);
-    for (const ti of [mat.pbrMetallicRoughness.baseColorTexture, mat.normalTexture]) ti?.texture?.sampler?.setScale?.({ u: WOOD_SCALE, v: WOOD_SCALE });
+    for (const ti of [mat.pbrMetallicRoughness.baseColorTexture, mat.normalTexture]) ti?.texture?.sampler?.setScale?.({ u: scale, v: scale });
     mat.pbrMetallicRoughness.setBaseColorFactor([1, 1, 1, 1]);
     mat.pbrMetallicRoughness.setRoughnessFactor(WOOD_ROUGH);
   };

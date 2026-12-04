@@ -109,10 +109,19 @@ export const WOOD_TEX: Record<string, string> = {
 // - wood: the finish the 3D opens in when the item offers it (Natural Oak, matched to the team's renders).
 // - room: a backdrop with wall and floor like the team's renders (public/3d/env/<room>.jpg, scripts/3d/make_room.py),
 //   shown as a grounded skybox 1 m high, with the product's floor shadow baked in.
-export type View3D = { orbit?: [number, number]; env?: string; wood?: string; room?: string };
+// - linkWood: finishes whose texture is loaded straight from a Poly Haven link (CC0, not stored on our site), e.g.
+//   Natural Oak = oak_veneer_01 (https://polyhaven.com/a/oak_veneer_01). Falls back to /3d/tex if the link fails.
+export type View3D = { orbit?: [number, number]; env?: string; wood?: string; room?: string; linkWood?: Record<string, LinkTex> };
+export type LinkTex = { col: string; nrm: string; tileM: number }; // URLs with {res} = 1k | 2k; tileM = metres per tile
+const PH = (id: string): LinkTex => ({
+  col: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/{res}/${id}/${id}_diff_{res}.jpg`,
+  nrm: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/{res}/${id}/${id}_nor_gl_{res}.jpg`,
+  tileM: 1.8,
+});
+const PH_OAK = { NO: PH('oak_veneer_01') };
 export const VIEW_3D: Record<string, View3D> = {
-  'dh-201.glb': { orbit: [-180, 0], env: 'daylight', wood: 'NO', room: 'room_dh-201' }, // Doheny Sofa
-  'dh-209.glb': { orbit: [-180, 0], env: 'daylight', wood: 'NO', room: 'room_dh-209' }, // Doheny Coffee Table
+  'dh-201.glb': { orbit: [-180, 0], env: 'daylight', wood: 'NO', room: 'room_dh-201', linkWood: PH_OAK }, // Doheny Sofa
+  'dh-209.glb': { orbit: [-180, 0], env: 'daylight', wood: 'NO', room: 'room_dh-209', linkWood: PH_OAK }, // Doheny Coffee Table
 };
 export const viewOf = (src: string) => VIEW_3D[src.split('/').pop() ?? ''] ?? {};
 
