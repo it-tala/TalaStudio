@@ -265,21 +265,17 @@ const wanted = (widths, W) => [...new Set(widths.map((w) => Math.min(w, W)))].so
 // ---------- 2. Google Photos albums ----------
 
 // A Google Drive file link (drive.google.com/file/d/<id>/view, or ...?id=<id>) in place of an album (Silver Lake, 4 Dec
-// 2026). The build signs in nowhere, so the file must be shared "Anyone with the link"; a file shared only inside the
-// company returns Google's sign-in page, reported as broken. The id carries the file's size and ETag, so a new version
-// of the same file is downloaded again and an unchanged one is not.
+// 2026). The build signs in nowhere, so the file must be shared "Anyone with the link". It is fetched from
+// lh3.googleusercontent.com/d/<id>=d: the original bytes, served as application/octet-stream without a sign-in (the
+// drive.usercontent download address redirects across hosts). A HEAD gives the file size, which goes into the stored
+// id, so an unchanged file is only checked and a new version is downloaded again (that host's ETag is always "v1").
 const driveId = (l) => (/^https:\/\/(drive|docs)\.google\.com\//.test(l) && (l.match(/\/d\/([\w-]{20,})/) ?? l.match(/[?&]id=([\w-]{20,})/))?.[1]) || null;
 async function drivePhoto(id) {
-  const dl = `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
-  const r = await fetchRetry(dl, { redirect: 'follow', headers: { Range: 'bytes=0-0' } });
-  if (!r.ok) throw new Error(`Drive HTTP ${r.status}`);
-  const type = r.headers.get('content-type') ?? '';
-  const total = (r.headers.get('content-range') ?? '').split('/')[1] ?? r.headers.get('content-length') ?? '';
-  const tag = (r.headers.get('etag') ?? r.headers.get('last-modified') ?? '').replace(/\W/g, '');
-  await r.body?.cancel();
-  if (type.startsWith('text/html')) throw new Error('Drive file not shared as "Anyone with the link"');
-  if (!type.startsWith('image/')) throw new Error(`Drive file is ${type || 'not an image'}`);
-  return { id: `drive:${id}:${total}:${tag}`, dl };
+  const dl = `https://lh3.googleusercontent.com/d/${id}=d`;
+  const r = await fetchRetry(dl, { method: 'HEAD', redirect: 'follow' });
+  if (!r.ok) throw new Error(`Drive HTTP ${r.status}: is the file shared as "Anyone with the link"?`);
+  if ((r.headers.get('content-type') ?? '').startsWith('text/html')) throw new Error('Drive file not shared as "Anyone with the link"');
+  return { id: `drive:${id}:${r.headers.get('content-length') ?? ''}`, dl };
 }
 
 // The first photo of a shared album: its id, a download address and its size
