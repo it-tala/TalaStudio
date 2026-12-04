@@ -69,7 +69,10 @@ export function staticCollections(): Collection[] {
     .map((c, i) => {
       const items = itemsOf(c);
       const gallery = items.flatMap((it) => itemPictures(it, c.soon));
-      const hero = content.heroes[`${slugify(c.name)}/${c.room}`] ?? null;
+      // A soon room (Silver Lake) without an LP 1 LINK: its first real room shot (RM 1 LINK) is the landing page hero,
+      // so every room of the new collection shows there (user, 4 Dec 2026)
+      const hero = content.heroes[`${slugify(c.name)}/${c.room}`]
+        ?? (c.soon ? gallery.find((g) => g.cover && g.src !== SOON)?.src : undefined) ?? null;
       // The finishes the room's items come in (FINISH 1–4), in sheet order; the photos show none in particular
       const woods = [...new Set(items.flatMap((it) => it.finishes.map((f) => f.name)))];
       return {
@@ -78,7 +81,7 @@ export function staticCollections(): Collection[] {
         name: c.name,
         room: c.room,
         description: c.description,
-        // Without a room shot (LP 1 LINK) the first photo stands in
+        // Without a room shot (LP 1 LINK, or RM 1 LINK in a soon room) the first photo stands in
         hero_image_path: hero ?? gallery.find((g) => !g.cover)?.src ?? null,
         hero_is_room: !!hero,
         gallery,
