@@ -264,8 +264,28 @@ const wanted = (widths, W) => [...new Set(widths.map((w) => Math.min(w, W)))].so
 
 // ---------- 2. Google Photos albums ----------
 
+// A Google Drive file link (drive.google.com/file/d/<id>/view, or ...?id=<id>) in place of an album (Silver Lake, 4 Dec
+// 2026). The build signs in nowhere, so the file must be shared "Anyone with the link"; a file shared only inside the
+// company returns Google's sign-in page, reported as broken. The id carries the file's size and ETag, so a new version
+// of the same file is downloaded again and an unchanged one is not.
+const driveId = (l) => (/^https:\/\/(drive|docs)\.google\.com\//.test(l) && (l.match(/\/d\/([\w-]{20,})/) ?? l.match(/[?&]id=([\w-]{20,})/))?.[1]) || null;
+async function drivePhoto(id) {
+  const dl = `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
+  const r = await fetchRetry(dl, { redirect: 'follow', headers: { Range: 'bytes=0-0' } });
+  if (!r.ok) throw new Error(`Drive HTTP ${r.status}`);
+  const type = r.headers.get('content-type') ?? '';
+  const total = (r.headers.get('content-range') ?? '').split('/')[1] ?? r.headers.get('content-length') ?? '';
+  const tag = (r.headers.get('etag') ?? r.headers.get('last-modified') ?? '').replace(/\W/g, '');
+  await r.body?.cancel();
+  if (type.startsWith('text/html')) throw new Error('Drive file not shared as "Anyone with the link"');
+  if (!type.startsWith('image/')) throw new Error(`Drive file is ${type || 'not an image'}`);
+  return { id: `drive:${id}:${total}:${tag}`, dl };
+}
+
 // The first photo of a shared album: its id, a download address and its size
 async function firstPhoto(albumLink) {
+  const drive = driveId(albumLink);
+  if (drive) return drivePhoto(drive);
   const r = await fetchRetry(albumLink, { redirect: 'follow' });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const html = await r.text();
@@ -366,7 +386,7 @@ await pool([...uses.keys()], 6, async (l) => {
 
 async function convert(l, photo, widths, cutKey, cutOk) {
   const before = prevManifest.links[l];
-  const r = await download(`${photo.url}=d`);
+  const r = await download(photo.dl ?? `${photo.url}=d`); // a Drive file, or the album photo at its original size
   if (!r.body) { changes.broken.push(`${l} (download HTTP ${r.status})`); if (before) links[l] = before; return; }
   const original = r.body;
   const hash = createHash('sha256').update(original).update(ENCODING).digest('hex').slice(0, 16);
