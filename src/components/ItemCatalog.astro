@@ -34,7 +34,8 @@ const items = await Promise.all(groupItems(collection).filter((it) => (!only || 
   // or, in a room_thumb collection (Silver Lake), on the item's own room shot, with the product photos after it.
   const room = collection.room_thumb ? grouped.find((p) => p.cover && !p.src.startsWith('/placeholders/')) : undefined;
   const all = grouped.some((p) => !p.cover) ? grouped.filter((p) => !p.cover) : grouped;
-  const pics = [...(room ? [room] : []), ...all.filter((p) => p.front && p !== room), ...all.filter((p) => !p.front && p !== room)];
+  const ordered = [...(room ? [room] : []), ...all.filter((p) => p.front && p !== room), ...all.filter((p) => !p.front && p !== room)];
+  const pics = ordered.filter((p, i) => ordered.findIndex((q) => q.src === p.src) === i); // one file listed twice shows once
   const srcs = pics.map((p) => p.src);
   const fabrics = collection.upholstered?.includes(name) ? collection.fabrics ?? [] : [];
   const shownFabric = shownOf(fabrics);
