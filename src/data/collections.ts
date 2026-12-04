@@ -15,7 +15,9 @@
 import type { Collection } from '../lib/supabase';
 import { content, type ContentItem } from '../lib/content';
 
-type Entry = { slug: string; name: string; room: Collection['room']; description: string | null; published: boolean };
+// soon: the room shows before its photos can be read (a new collection): every item without a readable photo gets the
+// "Photos coming soon" picture (public/placeholders/coming-soon.webp) as its card, cover and viewer slide.
+type Entry = { slug: string; name: string; room: Collection['room']; description: string | null; published: boolean; soon?: boolean };
 
 export const collectionEntries: Entry[] = [
   { slug: 'doheny', name: 'Doheny', room: 'bedroom', description: 'A low bed with rounded wood edges and a padded headboard, with a night table, dresser and mirror to match.', published: true },
@@ -32,19 +34,24 @@ export const collectionEntries: Entry[] = [
   { slug: 'zuma-living', name: 'Zuma', room: 'living', description: 'A sofa and armchair with side and coffee tables and an armoire, drawn to sit with the Zuma bedroom and dining pieces.', published: true },
   { slug: 'zuma-dining', name: 'Zuma', room: 'dining', description: 'A dining table and low-arm chairs with woven loom backs, a buffet, and a mirror in Venetian antique glass.', published: true },
   // Silver Lake ("Antracite", SL-…): on from the 7 Dec 2026 release, bedroom, living and dining. Last in the list,
-  // so it comes last in the landing page hero and in Collections. Each room shows once its
-  // WEBSITE TRACKER rows have photo links (a room without items stays off everywhere, see staticCollections).
-  { slug: 'silver-lake', name: 'Silver Lake', room: 'bedroom', description: null, published: true },
-  { slug: 'silver-lake-living', name: 'Silver Lake', room: 'living', description: 'A sofa and armchair framed in sculpted dark wood, with deep, soft seats. Made for the room people actually sit in.', published: true },
-  { slug: 'silver-lake-dining', name: 'Silver Lake', room: 'dining', description: null, published: true },
+  // so it comes last in the landing page hero and in Collections. Its photo links are Drive files shared inside the
+  // company only, so the build cannot read them yet: soon gives the rooms their place now, with the "Photos coming soon"
+  // picture on each item until its photos can be read (user, 4 Dec 2026).
+  { slug: 'silver-lake', name: 'Silver Lake', room: 'bedroom', description: null, published: true, soon: true },
+  { slug: 'silver-lake-living', name: 'Silver Lake', room: 'living', description: 'A sofa and armchair framed in sculpted dark wood, with deep, soft seats. Made for the room people actually sit in.', published: true, soon: true },
+  { slug: 'silver-lake-dining', name: 'Silver Lake', room: 'dining', description: null, published: true, soon: true },
   { slug: 'brentwood', name: 'Brentwood', room: 'bedroom', description: null, published: false },
 ];
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-// An item's pictures in the order the site expects: its room shot, then front, perspective and detail
-function itemPictures(it: ContentItem): NonNullable<Collection['gallery']> {
-  const p = it.photos;
+const SOON = '/placeholders/coming-soon.webp';
+
+// An item's pictures in the order the site expects: its room shot, then front, perspective and detail. In a soon room an
+// item without a readable product photo takes the "Photos coming soon" picture (and as its room shot too, if it has none).
+function itemPictures(it: ContentItem, soon = false): NonNullable<Collection['gallery']> {
+  const p = { ...it.photos };
+  if (soon && !p.front && !p.perspective && !p.detail) { p.front = SOON; p.room ??= SOON; }
   const product = [p.front, p.perspective, p.detail].filter((s): s is string => !!s);
   return [
     ...(p.room ? [{ src: p.room, name: it.name, folder: it.folder, cover: true }] : []),
@@ -61,7 +68,7 @@ export function staticCollections(): Collection[] {
     .filter((c) => c.published && itemsOf(c).length > 0)
     .map((c, i) => {
       const items = itemsOf(c);
-      const gallery = items.flatMap(itemPictures);
+      const gallery = items.flatMap((it) => itemPictures(it, c.soon));
       const hero = content.heroes[`${slugify(c.name)}/${c.room}`] ?? null;
       // The finishes the room's items come in (FINISH 1–4), in sheet order; the photos show none in particular
       const woods = [...new Set(items.flatMap((it) => it.finishes.map((f) => f.name)))];

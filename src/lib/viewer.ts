@@ -7,6 +7,7 @@
 // html: a page of text in place of a picture (the item's spec page, built by ItemCatalog from the sheet's data)
 // model: a 3D model in place of a picture (the item's first slide when it has one, see src/data/models-3d.ts)
 // tex: the model's texture density and fabric textures (TEX_3D in src/data/models-3d.ts), for the zoom limit and the 2k swap
+import { FABRIC_3D, type Fabric3D } from '../data/models-3d';
 export type Model3D = { src: string; woods: { tex: string; label: string; bg: string }[]; wood?: string; tex?: { d: [number, number]; fab?: Record<string, string> } };
 export type ViewerSlide = { src: string; alt: string; bg?: string | null; name?: string; info?: string; link?: { href: string; text: string }; html?: string; model?: Model3D };
 export type ViewerOptions = {
@@ -189,13 +190,28 @@ type MV = HTMLElement & {
   minFieldOfView: string;
 };
 type Tex = { texture?: { sampler?: { setScale?(s: { u: number; v: number }): void } }; setTexture(t: unknown): void } | null;
-type Mat = { name: string; normalTexture: Tex; pbrMetallicRoughness: { baseColorTexture: Tex; setBaseColorFactor(c: number[]): void; setRoughnessFactor(r: number): void } };
+type Mat = { name: string; normalTexture: Tex; pbrMetallicRoughness: { baseColorTexture: Tex; baseColorFactor: number[]; setBaseColorFactor(c: number[]): void; setRoughnessFactor(r: number): void } };
+// Mean linear brightness of the shared fabric textures, so a fabric swatch's colour lands on the model as on its dot
+const FAB_MEAN: Record<string, number> = { fabric: 0.763, weave: 0.792 };
+const linear = (hex: string) => [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+// Linear sRGB -> CIELAB (D65), for "which swatch is nearest the team's fabric"
+const lab = ([r, g, b]: number[]) => {
+  const xyz = [(0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089];
+  const [x, y, z] = xyz.map((t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116));
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+};
+const fabricFactor = (f: Fabric3D) => [...linear(f.color).map((c) => Math.min(1, c / FAB_MEAN[f.kind])), 1];
 
 const WOOD_SCALE = 1.8; // texture repeats per UV unit: one tile is about 30 cm of wood, as in the Doheny renders
 const WOOD_ROUGH = 0.7; // satin, not glossy (user, 2 Dec 2026)
 const MIN_FOV = 14; // degrees, the narrowest view when zoomed in
 const MAX_MAG = 1.5; // screen pixels per texture pixel at the closest zoom
 const SHARP_PX = 900; // slide side in device pixels from which the 2k textures load
+// Studio lighting like the Blender renders (user, 4 Dec 2026): an HDR of a dark room lit by softboxes (key front-left,
+// weak fill right, top and rim), made in Blender by scripts/3d/make_studio_hdr.py, 1 MB, fetched once. With the
+// neutral tone mapping the finish colours stay true while the shapes get a lit side, a shadow side and soft gradients
+// on the rounded edges; the ground shadow is a little tighter than before (softness 0.4).
+const STUDIO = '/3d/env/studio.hdr';
 let mvLoad: Promise<unknown> | null = null;
 const texCache = new Map<string, Promise<unknown>>();
 const texOnce = (mv: MV, url: string) => { if (!texCache.has(url)) texCache.set(url, mv.createTexture(url)); return texCache.get(url)!; };
@@ -207,8 +223,8 @@ function model3d(m: Model3D, alt: string) {
   const attrs: Record<string, string> = {
     src: m.src, alt, 'camera-controls': '', 'touch-action': 'none', 'interaction-prompt': 'none', 'disable-pan': '',
     'camera-orbit': '-30deg 75deg auto', 'min-camera-orbit': 'auto 10deg auto', 'max-camera-orbit': 'auto 95deg auto',
-    'min-field-of-view': `${MIN_FOV}deg`, 'interpolation-decay': '120', 'tone-mapping': 'neutral', 'environment-image': 'neutral',
-    exposure: '0.95', 'shadow-intensity': '1', 'shadow-softness': '0.85', loading: 'eager',
+    'min-field-of-view': `${MIN_FOV}deg`, 'interpolation-decay': '120', 'tone-mapping': 'neutral', 'environment-image': STUDIO,
+    exposure: '0.95', 'shadow-intensity': '1', 'shadow-softness': '0.4', loading: 'eager',
   };
   for (const [k, v] of Object.entries(attrs)) mv.setAttribute(k, v);
   let wood = m.wood ?? m.woods[0]?.tex;
@@ -229,15 +245,41 @@ function model3d(m: Model3D, alt: string) {
     mat.pbrMetallicRoughness.setRoughnessFactor(WOOD_ROUGH);
   };
   // Fabric: the GLB carries 1k; sharp screens get the 2k copy of the same weave (same UVs, same colour factor)
+  const fabTex = (kind: string) => Promise.all([texOnce(mv, `/3d/tex/${kind}_col_${sharp ? '2k' : '1k'}.jpg`), texOnce(mv, `/3d/tex/${kind}_nrm_${sharp ? '2k' : '1k'}.jpg`)]);
   const fabrics = async () => {
     if (!sharp || !m.tex?.fab) return;
     await Promise.all(Object.entries(m.tex.fab).map(async ([name, kind]) => {
       const mat = mv.model?.materials.find((x) => x.name === name);
       if (!mat) return;
-      const [c, n] = await Promise.all([texOnce(mv, `/3d/tex/${kind}_col_2k.jpg`), texOnce(mv, `/3d/tex/${kind}_nrm_2k.jpg`)]);
+      const [c, n] = await fabTex(kind);
       mat.pbrMetallicRoughness.baseColorTexture?.setTexture(c);
       mat.normalTexture?.setTexture(n);
     }));
+  };
+  // Fabric swatches (FABRIC_3D): recolour the upholstery, and swap linen for bouclé (or back) when the swatch's kind
+  // differs. null = the team's own fabric as exported; `own` is the swatch shown as picked for it.
+  const ownKind = m.tex?.fab?.TS_FABRIC;
+  let fabric: string | null = null, own: string | null = null, ownFactor: number[] | null = null;
+  const applyFabric = async () => {
+    const mat = mv.model?.materials.find((x) => x.name === 'TS_FABRIC');
+    if (!mat || !ownKind) return;
+    ownFactor ??= [...mat.pbrMetallicRoughness.baseColorFactor];
+    const pick = fabric, f = FABRIC_3D.find((x) => x.slug === pick);
+    const [c, n] = await fabTex(f?.kind ?? ownKind);
+    if (pick !== fabric) return; // another swatch was picked meanwhile
+    mat.pbrMetallicRoughness.baseColorTexture?.setTexture(c);
+    mat.normalTexture?.setTexture(n);
+    mat.pbrMetallicRoughness.setBaseColorFactor(f ? fabricFactor(f) : ownFactor);
+  };
+  // The swatch nearest the team's fabric: same kind first, then the closest colour
+  const nearestOwn = () => {
+    const mat = mv.model?.materials.find((x) => x.name === 'TS_FABRIC');
+    if (!mat || !ownKind) return null;
+    // Compare as seen (factor x the texture's mean, against the swatch's colour) in CIELAB, lightness at half weight
+    // (as CMC 2:1: a darker beige is still a beige, not a grey); the other texture kind (linen vs bouclé) counts as far
+    const seen = lab(mat.pbrMetallicRoughness.baseColorFactor.slice(0, 3).map((v) => v * FAB_MEAN[ownKind]));
+    const cost = (f: Fabric3D) => (f.kind === ownKind ? 0 : 30) + Math.hypot(...lab(linear(f.color)).map((v, i) => (v - seen[i]) * (i ? 1 : 0.5)));
+    return [...FABRIC_3D].sort((a, b) => cost(a) - cost(b))[0].slug;
   };
   // Closest zoom: the model's outline (half its widest horizontal diagonal, or half its height seen from above) plus
   // the distance at which the coarsest texture still has a pixel for every MAX_MAG screen pixels at MIN_FOV
@@ -255,29 +297,46 @@ function model3d(m: Model3D, alt: string) {
   mv.addEventListener('load', () => {
     sharp = devPx() >= SHARP_PX;
     limitZoom();
-    if (!mv.model?.materials.some((x) => x.name === 'TS_WOOD')) wrap.querySelector('.m3d-sw')?.remove();
+    const has = (n: string) => mv.model?.materials.some((x) => x.name === n);
+    if (!has('TS_WOOD')) wrap.querySelector('.m3d-g-wood')?.remove();
+    if (!has('TS_FABRIC')) wrap.querySelector('.m3d-g-fabric')?.remove();
+    own = nearestOwn();
+    wrap.querySelectorAll<HTMLButtonElement>('.m3d-g-fabric button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fabric === own)));
+    if (!wrap.querySelector('.m3d-g')) wrap.querySelector('.m3d-sw')?.remove();
     Promise.all([apply(), fabrics()]).then(() => wrap.classList.add('ready'));
   });
   // A turned phone or a resized window: the zoom limit follows the new size (the texture set stays)
   const ro = new ResizeObserver(() => { if (mv.model) limitZoom(); });
   ro.observe(mv);
   wrap.append(mv);
+  // Swatches in the bottom-left corner: woods, then (upholstered items) fabrics, split by a thin line as on the card
+  const sw = el('div', { className: 'm3d-sw' });
+  const group = (kind: string, label: string) => {
+    const g = el('span', { className: `m3d-g m3d-g-${kind}` });
+    g.setAttribute('role', 'group');
+    g.setAttribute('aria-label', label);
+    sw.append(g);
+    return g;
+  };
+  const button = (g: HTMLElement, label: string, bg: string, pressed: boolean, pick: () => void) => {
+    const b = el('button', { type: 'button', title: label, ariaLabel: label });
+    b.style.setProperty('--sw', bg);
+    b.setAttribute('aria-pressed', String(pressed));
+    b.addEventListener('click', () => {
+      g.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+      pick();
+    });
+    g.append(b);
+    return b;
+  };
   if (m.woods.length > 1) {
-    const sw = el('div', { className: 'm3d-sw' });
-    sw.setAttribute('role', 'group');
-    sw.setAttribute('aria-label', 'Wood');
-    for (const w of m.woods) {
-      const b = el('button', { type: 'button', title: w.label, ariaLabel: w.label });
-      b.style.setProperty('--sw', w.bg);
-      b.setAttribute('aria-pressed', String(w.tex === wood));
-      b.addEventListener('click', () => {
-        wood = w.tex;
-        sw.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
-        apply();
-      });
-      sw.append(b);
-    }
-    wrap.append(sw);
+    const g = group('wood', 'Wood');
+    for (const w of m.woods) button(g, w.label, w.bg, w.tex === wood, () => { wood = w.tex; apply(); });
   }
+  if (ownKind) {
+    const g = group('fabric', 'Fabric');
+    for (const f of FABRIC_3D) button(g, f.label, f.color, false, () => { fabric = f.slug === own ? null : f.slug; applyFabric(); }).dataset.fabric = f.slug;
+  }
+  if (sw.children.length) wrap.append(sw);
   return wrap;
 }
