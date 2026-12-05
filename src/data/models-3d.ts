@@ -119,7 +119,13 @@ export type View3D = {
   // Shadow strength: cast = the key light's shadow on the floor (opacity), blur = its edge softness, contact = the
   // darkening right under the item (model-viewer shadow-intensity). Defaults in viewer.ts.
   shadow?: { cast?: number; blur?: number; contact?: number };
+  // A real sun in place of the shadow-only key light: towards the sun (right, up, front), colour (linear), power,
+  // the viewer exposure that goes with it, and a multiplier on the wood's bump. Self-shadowing on.
+  sun?: { dir: number[]; color: number[]; power: number; exposure: number; bump: number };
 };
+// Late-afternoon sun of the reference shots (DH-103 photo: warm light from the front right, long shadow to the left,
+// the open shelf in shade under the top); tried on the pilot copy page and approved (user, 5 Dec 2026)
+export const SUN_AFTERNOON = { dir: [0.72, 0.5, 0.62], color: [1.0, 0.84, 0.66], power: 4.4, exposure: 0.48, bump: 2.2 };
 // URLs with {res} = 1k | 2k; tileM = metres per tile; rot = turn in radians so the grain runs along U, as in our own
 // wood textures (the GLBs' UVs lay U along each part: rails, posts and stretchers), Poly Haven's oak runs along V
 export type LinkTex = { col: string; nrm: string; tileM: number; rot?: number; local?: string }; // local: /3d/tex finish used if the link fails
@@ -167,7 +173,7 @@ const COLLECTION_VIEW: [RegExp, View3D][] = [
 export const VIEW_3D: Record<string, View3D> = {
   // Doheny Night Table: trial of stronger, crisper shadows (user, 5 Dec 2026: "shadowsnya kurang terlihat"); roll out
   // to the rest once approved
-  'dh-103.glb': { shadow: { cast: 0.5, blur: 4, contact: 1 } },
+  'dh-103.glb': { sun: SUN_AFTERNOON, shadow: { cast: 0.55, contact: 0.75 } },
   // dh-201 Doheny Sofa turns by the seating rule (front to back); dh-209 Coffee Table 90° like the casegoods
 };
 // Pacific Sand as the photos show it: the Palisades night table's reference shot (Pacific Sand, neutral light) against a

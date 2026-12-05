@@ -7,7 +7,7 @@
 // html: a page of text in place of a picture (the item's spec page, built by ItemCatalog from the sheet's data)
 // model: a 3D model in place of a picture (the item's first slide when it has one, see src/data/models-3d.ts)
 // tex: the model's texture density and fabric textures (TEX_3D in src/data/models-3d.ts), for the zoom limit and the 2k swap
-import { FABRIC_3D, viewOf, type Fabric3D, type Finish } from '../data/models-3d';
+import { FABRIC_3D, viewOf, type Fabric3D, type Finish, type View3D } from '../data/models-3d';
 export type Model3D = { src: string; woods: { tex: string; label: string; bg: string }[]; wood?: string; woodChosen?: boolean; tex?: { d: [number, number]; fab?: Record<string, string> }; fabrics?: Fabric3D[] };
 export type ViewerSlide = { src: string; alt: string; bg?: string | null; name?: string; info?: string; link?: { href: string; text: string }; html?: string; model?: Model3D };
 export type ViewerOptions = {
@@ -241,7 +241,7 @@ const symOf = (o: object, name: string) => {
     if (s) return s;
   }
 };
-async function setupStudio(mv: MV, camRadius: number, sh: { cast?: number; blur?: number } = {}) {
+async function setupStudio(mv: MV, camRadius: number, sh: { cast?: number; blur?: number } = {}, sun?: View3D['sun']) {
   // @ts-expect-error three ships no types here; it is the copy model-viewer itself imports
   const T: any = await import('three');
   const sSym = symOf(mv, 'scene'), rSym = symOf(mv, 'renderer');
@@ -253,18 +253,25 @@ async function setupStudio(mv: MV, camRadius: number, sh: { cast?: number; blur?
   renderer.shadowMap.type = T.PCFShadowMap;
   const pivot = scene.children[0];
   const box = new T.Box3().setFromObject(pivot), size = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3());
-  pivot.traverse((o: any) => { if (o.isMesh) { o.castShadow = !/GLASS/i.test(o.material?.name ?? ''); o.receiveShadow = false; } });
+  pivot.traverse((o: any) => {
+    if (!o.isMesh) return;
+    o.castShadow = !/GLASS/i.test(o.material?.name ?? '');
+    o.receiveShadow = !!sun; // with a sun the top shades the open shelf; the soft key alone left acne, so off there
+    const m = o.material;
+    if (sun && m?.name === 'TS_WOOD' && m.normalScale && !m.userData.tsBump) { m.normalScale.multiplyScalar(sun.bump); m.userData.tsBump = true; }
+  });
   const y0 = box.min.y;
   // cast shadow
   const span = Math.max(size.x, size.y, size.z) * 1.6;
-  const light = new T.DirectionalLight(0xffffff, 0.0001);
-  light.position.set(c.x + KEY_DIR[0] * span * 2, y0 + KEY_DIR[1] * span * 2, c.z + KEY_DIR[2] * span * 2);
+  const light = sun ? new T.DirectionalLight(new T.Color().setRGB(sun.color[0], sun.color[1], sun.color[2]), sun.power) : new T.DirectionalLight(0xffffff, 0.0001);
+  const dir = new T.Vector3(...(sun?.dir ?? KEY_DIR)).normalize();
+  light.position.set(c.x + dir.x * span * 2, y0 + dir.y * span * 2, c.z + dir.z * span * 2);
   light.target.position.set(c.x, y0, c.z);
   light.castShadow = true;
-  light.shadow.mapSize.set(2048, 2048);
-  light.shadow.radius = sh.blur ?? 9; // soft edges, like a big softbox
+  light.shadow.mapSize.set(sun ? 4096 : 2048, sun ? 4096 : 2048);
+  light.shadow.radius = sh.blur ?? (sun ? 2.5 : 9); // softbox: soft edges; sun: crisp with a little softness
   light.shadow.bias = -0.0004;
-  light.shadow.normalBias = 0.01;
+  light.shadow.normalBias = sun ? 0.012 : 0.01;
   Object.assign(light.shadow.camera, { left: -span * 1.5, right: span * 1.5, top: span * 1.5, bottom: -span * 1.5, near: 0.01, far: span * 6 });
   light.shadow.camera.updateProjectionMatrix();
   const shadow = new T.Mesh(new T.PlaneGeometry(span * 8, span * 8), new T.ShadowMaterial({ opacity: sh.cast ?? 0.26 }));
@@ -286,7 +293,10 @@ async function setupStudio(mv: MV, camRadius: number, sh: { cast?: number; blur?
     for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) m[k] += lin(d[i + k] / 255);
     return m.map((v) => Math.max(v / (d.length / 4), 0.02));
   };
-  const surface = (id: string, tileM: number, w: number, h: number, flat: number[], amount: number, extra: object = {}) => {
+  // With a sun the exposure drops; lift the room by the same ratio so floor and wall keep their usual tone
+  const roomGain = sun ? EXPOSURE / sun.exposure : 1;
+  const surface = (id: string, tileM: number, w: number, h: number, flat0: number[], amount: number, extra: object = {}) => {
+    const flat = flat0.map((v) => v * roomGain);
     const mat: any = new T.MeshBasicMaterial(extra);
     mat.color.setRGB(flat[0], flat[1], flat[2]);
     loader.load(PH_TEX(id), (t: any) => {
@@ -351,7 +361,7 @@ function model3d(m: Model3D, alt: string) {
     // (studio_grey.hdr, scripts/3d/make_studio_grey_hdr.py); camera 30° from the front on the lit side, 50 mm. The light
     // comes from the front-right as in the team's renders, so setupStudio() throws the shadow to the left on the floor.
     'environment-image': `/3d/env/${view.env ?? 'studio_grey'}.hdr`,
-    exposure: String(EXPOSURE), 'shadow-intensity': String(view.shadow?.contact ?? 0.6), 'shadow-softness': view.shadow ? '0.3' : '0.5', loading: 'eager',
+    exposure: String(view.sun?.exposure ?? EXPOSURE), 'shadow-intensity': String(view.shadow?.contact ?? 0.6), 'shadow-softness': view.shadow ? '0.3' : '0.5', loading: 'eager',
   };
   // A wall-and-floor room behind the product, only where a model asks for it (VIEW_3D room)
   if (view.room) Object.assign(attrs, { 'skybox-image': `/3d/env/${view.room}.jpg`, 'skybox-height': '1m', 'shadow-intensity': '0' });
@@ -388,7 +398,7 @@ function model3d(m: Model3D, alt: string) {
   const relight = () => {
     const w = (WOOD_LUM[view.linkWood?.[finishOf(wood ?? '').base] ? 'OAK' : finishOf(wood ?? '').base] ?? 0.3) * lumOf(factorOf(wood ?? ''));
     const lum = fabLum === undefined ? w : 0.5 * w + 0.5 * fabLum;
-    mv.setAttribute('exposure', (EXPOSURE * Math.min(1.4, Math.max(1, (0.3 / Math.max(lum, 0.02)) ** 0.25))).toFixed(3));
+    mv.setAttribute('exposure', ((view.sun?.exposure ?? EXPOSURE) * Math.min(1.4, Math.max(1, (0.3 / Math.max(lum, 0.02)) ** 0.25))).toFixed(3));
   };
   const devPx = () => Math.min(mv.clientWidth || innerWidth, mv.clientHeight || innerHeight) * (devicePixelRatio || 1);
   let sharp = false; // set on load from the slide's real size
@@ -496,7 +506,7 @@ function model3d(m: Model3D, alt: string) {
   mv.addEventListener('load', () => {
     sharp = devPx() >= SHARP_PX;
     limitZoom();
-    if (!view.room) setupStudio(mv, start * 1.35, view.shadow).catch(() => {}); // the 3D studio room + cast shadow
+    if (!view.room) setupStudio(mv, start * 1.35, view.shadow, view.sun).catch(() => {}); // the 3D studio room + cast shadow
     const has = (n: string) => mv.model?.materials.some((x) => x.name === n);
     if (!has('TS_WOOD')) wrap.querySelector('.m3d-g-wood')?.remove();
     if (!fabParts.some(([name]) => has(name))) wrap.querySelector('.m3d-g-fabric')?.remove();
