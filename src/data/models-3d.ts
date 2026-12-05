@@ -152,7 +152,10 @@ const COLLECTION_VIEW: [RegExp, View3D][] = [
   // Palisades: no photo swatch; its photos are the sheet's Pacific Sand (captions say so), so it opens on PS (user, 5 Dec
   // 2026: our oak looked dirty next to the smooth pale reference)
   [/^pa-/, { texDots: true }],
-  [/^(dh|ca|bw)-/, OAK_VIEW],
+  // Doheny: the photos' oak is smooth and straight-grained like Pacific Sand (their captions say Pacific Sand), a little
+  // warmer; NO's cathedral figure read orange and busy next to the King Bed's shot (user, 5 Dec 2026)
+  [/^dh-/, photoWood('OAK', 'Natural Oak', { base: 'PS', tint: '#e1c9b4', gain: [1.2, 1.1, 1.0] })],
+  [/^(ca|bw)-/, OAK_VIEW],
 ];
 export const VIEW_3D: Record<string, View3D> = {
   // dh-201 Doheny Sofa turns by the seating rule (front to back); dh-209 Coffee Table 90° like the casegoods
@@ -201,8 +204,8 @@ export const TEX_3D: Record<string, Tex3D> = {
   'ca-210.glb': { d: [3117, 5975] },
   'ca-213.glb': { d: [3305, 6610] },
   'ca-215.glb': { d: [3202, 6404] },
-  'dh-101.glb': { d: [1720, 3440], fab: {TS_BEDDING_B: 'weave', TS_BEDDING: 'weave', TS_FABRIC: 'weave'} },
-  'dh-102.glb': { d: [1882, 3765], fab: {TS_BEDDING_B: 'weave', TS_BEDDING: 'weave', TS_FABRIC: 'weave'} },
+  'dh-101.glb': { d: [1720, 3440], fab: {TS_BEDDING_B: 'weave', TS_FABRIC: 'fabric'} }, // duvet: own sateen (doheny_bed.mjs)
+  'dh-102.glb': { d: [1882, 3765], fab: {TS_BEDDING_B: 'weave', TS_FABRIC: 'fabric'} }, // duvet: own sateen (doheny_bed.mjs)
   'dh-103.glb': { d: [3351, 6703] },
   'dh-104.glb': { d: [3351, 6703] },
   'dh-105.glb': { d: [3351, 6703] },
