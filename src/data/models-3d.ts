@@ -116,6 +116,9 @@ export const WOOD_TEX: Record<string, string> = {
 export type View3D = {
   orbit?: [number, number]; env?: string; wood?: string; room?: string; linkWood?: Record<string, LinkTex>;
   woods?: { tex: string; label: string }[]; texDots?: boolean; finishes?: Record<string, Finish>;
+  // Shadow strength: cast = the key light's shadow on the floor (opacity), blur = its edge softness, contact = the
+  // darkening right under the item (model-viewer shadow-intensity). Defaults in viewer.ts.
+  shadow?: { cast?: number; blur?: number; contact?: number };
 };
 // URLs with {res} = 1k | 2k; tileM = metres per tile; rot = turn in radians so the grain runs along U, as in our own
 // wood textures (the GLBs' UVs lay U along each part: rails, posts and stretchers), Poly Haven's oak runs along V
@@ -162,6 +165,9 @@ const COLLECTION_VIEW: [RegExp, View3D][] = [
   [/^(ca|bw)-/, OAK_VIEW],
 ];
 export const VIEW_3D: Record<string, View3D> = {
+  // Doheny Night Table: trial of stronger, crisper shadows (user, 5 Dec 2026: "shadowsnya kurang terlihat"); roll out
+  // to the rest once approved
+  'dh-103.glb': { shadow: { cast: 0.5, blur: 4, contact: 1 } },
   // dh-201 Doheny Sofa turns by the seating rule (front to back); dh-209 Coffee Table 90° like the casegoods
 };
 // Pacific Sand as the photos show it: the Palisades night table's reference shot (Pacific Sand, neutral light) against a

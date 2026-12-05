@@ -241,7 +241,7 @@ const symOf = (o: object, name: string) => {
     if (s) return s;
   }
 };
-async function setupStudio(mv: MV, camRadius: number) {
+async function setupStudio(mv: MV, camRadius: number, sh: { cast?: number; blur?: number } = {}) {
   // @ts-expect-error three ships no types here; it is the copy model-viewer itself imports
   const T: any = await import('three');
   const sSym = symOf(mv, 'scene'), rSym = symOf(mv, 'renderer');
@@ -262,12 +262,12 @@ async function setupStudio(mv: MV, camRadius: number) {
   light.target.position.set(c.x, y0, c.z);
   light.castShadow = true;
   light.shadow.mapSize.set(2048, 2048);
-  light.shadow.radius = 9; // soft edges, like a big softbox
+  light.shadow.radius = sh.blur ?? 9; // soft edges, like a big softbox
   light.shadow.bias = -0.0004;
   light.shadow.normalBias = 0.01;
   Object.assign(light.shadow.camera, { left: -span * 1.5, right: span * 1.5, top: span * 1.5, bottom: -span * 1.5, near: 0.01, far: span * 6 });
   light.shadow.camera.updateProjectionMatrix();
-  const shadow = new T.Mesh(new T.PlaneGeometry(span * 8, span * 8), new T.ShadowMaterial({ opacity: 0.26 }));
+  const shadow = new T.Mesh(new T.PlaneGeometry(span * 8, span * 8), new T.ShadowMaterial({ opacity: sh.cast ?? 0.26 }));
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.set(c.x, y0 + 0.001, c.z);
   shadow.receiveShadow = true;
@@ -351,7 +351,7 @@ function model3d(m: Model3D, alt: string) {
     // (studio_grey.hdr, scripts/3d/make_studio_grey_hdr.py); camera 30° from the front on the lit side, 50 mm. The light
     // comes from the front-right as in the team's renders, so setupStudio() throws the shadow to the left on the floor.
     'environment-image': `/3d/env/${view.env ?? 'studio_grey'}.hdr`,
-    exposure: String(EXPOSURE), 'shadow-intensity': '0.6', 'shadow-softness': '0.5', loading: 'eager',
+    exposure: String(EXPOSURE), 'shadow-intensity': String(view.shadow?.contact ?? 0.6), 'shadow-softness': view.shadow ? '0.3' : '0.5', loading: 'eager',
   };
   // A wall-and-floor room behind the product, only where a model asks for it (VIEW_3D room)
   if (view.room) Object.assign(attrs, { 'skybox-image': `/3d/env/${view.room}.jpg`, 'skybox-height': '1m', 'shadow-intensity': '0' });
@@ -496,7 +496,7 @@ function model3d(m: Model3D, alt: string) {
   mv.addEventListener('load', () => {
     sharp = devPx() >= SHARP_PX;
     limitZoom();
-    if (!view.room) setupStudio(mv, start * 1.35).catch(() => {}); // the 3D studio room + cast shadow
+    if (!view.room) setupStudio(mv, start * 1.35, view.shadow).catch(() => {}); // the 3D studio room + cast shadow
     const has = (n: string) => mv.model?.materials.some((x) => x.name === n);
     if (!has('TS_WOOD')) wrap.querySelector('.m3d-g-wood')?.remove();
     if (!fabParts.some(([name]) => has(name))) wrap.querySelector('.m3d-g-fabric')?.remove();
