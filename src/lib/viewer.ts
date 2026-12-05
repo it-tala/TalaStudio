@@ -232,6 +232,7 @@ const texOnce = (mv: MV, url: string) => {
 // - the cast shadow of the team's renders: a directional light used only for its shadow (the studio HDR does the
 //   lighting), the frame casting (glass not: it lets most light through), a shadow-only plane on the floor.
 // The model only casts: receiving its own shadow map gave speckled acne inside boxes (user, night table).
+const BOUNCE = 0.9; // floor bounce (HemisphereLight from below)
 const KEY_DIR = [0.62, 0.78, 0.45]; // towards the key light: right, up, front (the HDR's key softbox)
 const PH_TEX = (id: string) => `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/${id}/${id}_diff_1k.jpg`;
 const symOf = (o: object, name: string) => {
@@ -314,7 +315,10 @@ async function setupStudio(mv: MV, camRadius: number) {
   const wall = new T.Mesh(new T.CylinderGeometry(R, R, H, 128, 1, true),
     surface('beige_wall_001', 1.6, 2 * Math.PI * R, H, [0.60, 0.555, 0.52], 0.5, { side: T.BackSide }));
   wall.position.set(c.x, y0 + H / 2 - 0.001, c.z);
-  scene.add(light, light.target, floor, wall, shadow);
+  // Light bounced off the floor: lights what faces down or sideways (a shelf's ceiling, the inside of an open cabinet),
+  // as the studio floor does in the renders; nothing from above, so tops keep the HDR's light (user, 5 Dec 2026)
+  const bounce = new T.HemisphereLight(0x000000, new T.Color().setRGB(0.70, 0.69, 0.665), BOUNCE);
+  scene.add(light, light.target, floor, wall, shadow, bounce);
   // model-viewer sets the camera's far plane from the model's framing (about twice the farthest zoom), which cuts off
   // the far side of the room: keep it past the room whenever model-viewer updates the projection
   const cam = scene.camera, far = (camRadius + R) * 1.15;

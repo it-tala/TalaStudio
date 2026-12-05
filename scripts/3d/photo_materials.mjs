@@ -25,6 +25,9 @@ for (const file of process.argv.slice(2)) {
   const doc = await io.read(file), log = [], f = path.basename(file);
   for (const m of doc.getRoot().listMaterials()) {
     if (m.getName() === 'TS_GLASS' && m.getMetallicFactor() > 0.5) { m.setEmissiveFactor(lin(MIRROR_GLOW)); log.push('mirror glow'); }
+    // Palisades drawer boxes (TS_INTERIOR, no UVs): seen from inside the open shelf as a dark brown ceiling band; the
+    // photos show pale oak there (user, 5 Dec 2026), so a flat pale oak like the Pacific Sand finish
+    if (m.getName() === 'TS_INTERIOR') { m.setBaseColorFactor([...lin('#e8d3b2'), 1]).setRoughnessFactor(0.8); log.push('interior pale oak'); }
     // The Venetian mirror's etched-glass frame (Zuma): as light and silvery as the photo, like the mirror glass
     if (m.getName() === 'TS_GLASS_FRAME') { m.setEmissiveFactor(lin('#9d988f')).setRoughnessFactor(0.18); log.push('frame glow'); }
     const fx = FABRIC[f]?.[m.getName()];

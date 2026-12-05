@@ -133,9 +133,9 @@ const PH = (id: string): LinkTex => ({
 // The wood of each collection's product photos as its own swatch, shown first and opened by default (user, 4 Dec
 // 2026: "tambah swatch warna foto"); the sheet's PS, DW, SO, EM follow. The tints were measured on the photos (the
 // lit wood of each item's first shot) against the Doheny photos: tint = photo colour / Doheny photo colour, in linear
-// light, applied over NO. NO_GAIN brings NO as our studio lights it to the Doheny photos (the 6 drawer dresser's front:
-// photo #c59262, render #94714f), measured in a render of the studio, 4 Dec 2026.
-const NO_GAIN = [1.75, 1.6, 1.42];
+// light, applied over NO. NO_GAIN brings NO as our studio lights it to the Doheny photos (the 6 drawer dresser's front,
+// photo #c59262), measured in a render of the studio; re-measured 5 Dec 2026 with the floor bounce (viewer BOUNCE).
+const NO_GAIN = [1.45, 1.29, 1.07];
 const PH_OAK = { OAK: { ...PH('oak_veneer_01'), local: 'NO' } }; // NO = our oak, the fallback if the link fails
 const photoWood = (tex: string, label: string, finish: Finish): View3D => ({
   wood: tex, woods: [{ tex, label }], texDots: true, linkWood: PH_OAK, finishes: { [tex]: { gain: NO_GAIN, ...finish } },
@@ -149,15 +149,21 @@ const COLLECTION_VIEW: [RegExp, View3D][] = [
   [/^bw-10/, photoWood('WALNUT', 'Walnut', { base: 'DW', tint: '#b18f84' })], // Beechwood bedroom
   [/^za-316/, { wood: 'DW' }], // Zuma dining chair: grey-washed wood in the photo = the sheet's Driftwood
   [/^za-/, photoWood('WARM', 'Warm Oak', { base: 'NO', tint: '#c4aa95' })], // Zuma
-  [/^pa-/, photoWood('OAK', 'Natural Oak', { base: 'NO', tint: '#dfe5ed' })], // Palisades: the same oak, a little paler
+  // Palisades: no photo swatch; its photos are the sheet's Pacific Sand (captions say so), so it opens on PS (user, 5 Dec
+  // 2026: our oak looked dirty next to the smooth pale reference)
+  [/^pa-/, { texDots: true }],
   [/^(dh|ca|bw)-/, OAK_VIEW],
 ];
 export const VIEW_3D: Record<string, View3D> = {
   // dh-201 Doheny Sofa turns by the seating rule (front to back); dh-209 Coffee Table 90° like the casegoods
 };
-export const viewOf = (src: string) => {
+// Pacific Sand as the photos show it: the Palisades night table's reference shot (Pacific Sand, neutral light) against a
+// studio render of wood_PS, three faces averaged, 5 Dec 2026. Our PS was a little pale and cool; same texture, warmer.
+const PS_FINISH: Finish = { base: 'PS', tint: '#f1dfd3' };
+export const viewOf = (src: string): View3D => {
   const f = src.split('/').pop() ?? '';
-  return { ...(COLLECTION_VIEW.find(([re]) => re.test(f))?.[1] ?? {}), ...VIEW_3D[f] };
+  const v: View3D = { ...(COLLECTION_VIEW.find(([re]) => re.test(f))?.[1] ?? {}), ...VIEW_3D[f] };
+  return { ...v, finishes: { PS: PS_FINISH, ...v.finishes } };
 };
 
 export const modelUrl =(code: string | null | undefined) => (code && MODELS_3D[code] ? `/3d/models/${MODELS_3D[code]}` : undefined);
