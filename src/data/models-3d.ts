@@ -158,8 +158,10 @@ export const VIEW_3D: Record<string, View3D> = {
   // dh-201 Doheny Sofa turns by the seating rule (front to back); dh-209 Coffee Table 90° like the casegoods
 };
 // Pacific Sand as the photos show it: the Palisades night table's reference shot (Pacific Sand, neutral light) against a
-// studio render of wood_PS, three faces averaged, 5 Dec 2026. Our PS was a little pale and cool; same texture, warmer.
-const PS_FINISH: Finish = { base: 'PS', tint: '#f1dfd3' };
+// studio render of wood_PS, 5 Dec 2026. Our PS was pale and cool; the user found the first match still too pale ("bisa
+// dibuat agak natural?"), so this is the variant whose fluted drawer and top match the photo (#ad865e / #be956c against
+// #a4805e / #ba9772), chosen from four renders.
+const PS_FINISH: Finish = { base: 'PS', tint: '#e1c9b4' };
 export const viewOf = (src: string): View3D => {
   const f = src.split('/').pop() ?? '';
   const v: View3D = { ...(COLLECTION_VIEW.find(([re]) => re.test(f))?.[1] ?? {}), ...VIEW_3D[f] };
