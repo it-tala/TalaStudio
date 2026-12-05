@@ -167,13 +167,12 @@ const COLLECTION_VIEW: [RegExp, View3D][] = [
   [/^pa-/, { texDots: true }],
   // Doheny: the photos' oak is smooth and straight-grained like Pacific Sand (their captions say Pacific Sand), a little
   // warmer; NO's cathedral figure read orange and busy next to the King Bed's shot (user, 5 Dec 2026)
-  [/^dh-/, photoWood('OAK', 'Natural Oak', SMOOTH([1.2, 1.1, 1.0]))],
+  // Doheny under the afternoon sun (user, 5 Dec 2026: approved on the Night Table, "implementasikan ke semua item doheny");
+  // the gain re-measured under it (the warm sun reads the oak more orange): DH-104 front against its photo #c59262
+  [/^dh-/, { ...photoWood('OAK', 'Natural Oak', SMOOTH([1.27, 1.27, 1.34])), sun: SUN_AFTERNOON, shadow: { cast: 0.55, contact: 0.75 } }],
   [/^(ca|bw)-/, OAK_VIEW],
 ];
 export const VIEW_3D: Record<string, View3D> = {
-  // Doheny Night Table: trial of stronger, crisper shadows (user, 5 Dec 2026: "shadowsnya kurang terlihat"); roll out
-  // to the rest once approved
-  'dh-103.glb': { sun: SUN_AFTERNOON, shadow: { cast: 0.55, contact: 0.75 } },
   // dh-201 Doheny Sofa turns by the seating rule (front to back); dh-209 Coffee Table 90° like the casegoods
 };
 // Pacific Sand as the photos show it: the Palisades night table's reference shot (Pacific Sand, neutral light) against a

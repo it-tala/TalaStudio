@@ -253,8 +253,11 @@ async function setupStudio(mv: MV, camRadius: number, sh: { cast?: number; blur?
   renderer.shadowMap.type = T.PCFShadowMap;
   const pivot = scene.children[0];
   const box = new T.Box3().setFromObject(pivot), size = box.getSize(new T.Vector3()), c = box.getCenter(new T.Vector3());
+  // With a sun the exposure drops; lift the room (and the mirrors' glow) by the same ratio so they keep their usual tone
+  const roomGain = sun ? EXPOSURE / sun.exposure : 1;
   pivot.traverse((o: any) => {
     if (!o.isMesh) return;
+    if (sun && /GLASS/.test(o.material?.name ?? '') && o.material.emissive && !o.material.userData.tsGlow) { o.material.emissive.multiplyScalar(roomGain); o.material.userData.tsGlow = true; }
     o.castShadow = !/GLASS/i.test(o.material?.name ?? '');
     o.receiveShadow = !!sun; // with a sun the top shades the open shelf; the soft key alone left acne, so off there
     const m = o.material;
@@ -293,8 +296,6 @@ async function setupStudio(mv: MV, camRadius: number, sh: { cast?: number; blur?
     for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) m[k] += lin(d[i + k] / 255);
     return m.map((v) => Math.max(v / (d.length / 4), 0.02));
   };
-  // With a sun the exposure drops; lift the room by the same ratio so floor and wall keep their usual tone
-  const roomGain = sun ? EXPOSURE / sun.exposure : 1;
   const surface = (id: string, tileM: number, w: number, h: number, flat0: number[], amount: number, extra: object = {}) => {
     const flat = flat0.map((v) => v * roomGain);
     const mat: any = new T.MeshBasicMaterial(extra);
