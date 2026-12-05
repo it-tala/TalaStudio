@@ -3,7 +3,7 @@
 import sys
 import numpy as np
 from PIL import Image
-SATEEN_CONTRAST = 0.3
+SATEEN_CONTRAST = 0.12
 src, out = sys.argv[1], sys.argv[2]
 a = np.asarray(Image.open(src).convert('L')).astype(np.float64) / 255
 a = (a - a.mean()) * SATEEN_CONTRAST + 0.93

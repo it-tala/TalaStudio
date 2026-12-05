@@ -142,19 +142,23 @@ const photoWood = (tex: string, label: string, finish: Finish): View3D => ({
 });
 // Natural Oak is our oak (NO) with the gain: Poly Haven's oak_veneer_01 is yellower, and brought to the photos it
 // turned pink and flat (tried on the preview, 4 Dec 2026), so it is no longer used.
-const OAK_VIEW = photoWood('OAK', 'Natural Oak', { base: 'NO' }); // honey oak: Doheny, Calabasas tables, Beechwood dining
+// All photo woods on the smooth, straight Pacific Sand grain (user, 5 Dec 2026: "implementasikan ke semua item
+// collection", after the Doheny bed): NO's cathedral figure read busy and orange next to every collection's shots.
+// Gains measured on a render of PS (with PS_FINISH's tint) against each collection's photo.
+const SMOOTH = (gain: number[]): Finish => ({ base: 'PS', tint: '#e1c9b4', gain });
+const OAK_VIEW = photoWood('OAK', 'Natural Oak', SMOOTH([1.15, 1.08, 1.0])); // honey oak: Calabasas tables, Beechwood dining
 // By file name, first match wins
 const COLLECTION_VIEW: [RegExp, View3D][] = [
-  [/^ca-10[3-6]/, photoWood('AMBER', 'Amber Oak', { base: 'NO', tint: '#c2a99c' })], // Calabasas bedroom casegoods
+  [/^ca-10[3-6]/, photoWood('AMBER', 'Amber Oak', SMOOTH([0.73, 0.46, 0.24]))], // Calabasas bedroom casegoods (photo #a26632)
   [/^bw-10/, photoWood('WALNUT', 'Walnut', { base: 'DW', tint: '#b18f84' })], // Beechwood bedroom
   [/^za-316/, { wood: 'DW' }], // Zuma dining chair: grey-washed wood in the photo = the sheet's Driftwood
-  [/^za-/, photoWood('WARM', 'Warm Oak', { base: 'NO', tint: '#c4aa95' })], // Zuma
+  [/^za-/, photoWood('WARM', 'Warm Oak', SMOOTH([0.71, 0.48, 0.33]))], // Zuma (photo #9e6c44)
   // Palisades: no photo swatch; its photos are the sheet's Pacific Sand (captions say so), so it opens on PS (user, 5 Dec
   // 2026: our oak looked dirty next to the smooth pale reference)
   [/^pa-/, { texDots: true }],
   // Doheny: the photos' oak is smooth and straight-grained like Pacific Sand (their captions say Pacific Sand), a little
   // warmer; NO's cathedral figure read orange and busy next to the King Bed's shot (user, 5 Dec 2026)
-  [/^dh-/, photoWood('OAK', 'Natural Oak', { base: 'PS', tint: '#e1c9b4', gain: [1.2, 1.1, 1.0] })],
+  [/^dh-/, photoWood('OAK', 'Natural Oak', SMOOTH([1.2, 1.1, 1.0]))],
   [/^(ca|bw)-/, OAK_VIEW],
 ];
 export const VIEW_3D: Record<string, View3D> = {
@@ -182,8 +186,8 @@ export const modelUrl =(code: string | null | undefined) => (code && MODELS_3D[c
 export type Tex3D = { d: [number, number]; fab?: Record<string, 'fabric' | 'weave'> };
 export const TEX_3D: Record<string, Tex3D> = {
   // @generated-tex-start
-  'bw-101.glb': { d: [2656, 5312], fab: {TS_BEDDING: 'weave', TS_FABRIC: 'fabric'} },
-  'bw-102.glb': { d: [2718, 5435], fab: {TS_BEDDING: 'weave', TS_FABRIC: 'fabric'} },
+  'bw-101.glb': { d: [2656, 5312], fab: {TS_FABRIC: 'fabric'} }, // duvet: own sateen (beds_from_photos.mjs)
+  'bw-102.glb': { d: [2718, 5435], fab: {TS_FABRIC: 'fabric'} }, // duvet: own sateen (beds_from_photos.mjs)
   'bw-103.glb': { d: [3351, 6702] },
   'bw-104.glb': { d: [3351, 6702] },
   'bw-105.glb': { d: [3351, 6702] },
@@ -223,8 +227,8 @@ export const TEX_3D: Record<string, Tex3D> = {
   'pa-104.glb': { d: [3351, 6702] },
   'pa-105.glb': { d: [3351, 6702] },
   'pa-106.glb': { d: [3256, 6511] },
-  'za-101.glb': { d: [1841, 3682], fab: {TS_BEDDING: 'weave', TS_FABRIC: 'fabric'} },
-  'za-102.glb': { d: [2036, 4072], fab: {TS_BEDDING: 'weave', TS_FABRIC: 'fabric'} },
+  'za-101.glb': { d: [1841, 3682], fab: {TS_FABRIC: 'fabric'} }, // duvet: own sateen (beds_from_photos.mjs)
+  'za-102.glb': { d: [2036, 4072], fab: {TS_FABRIC: 'fabric'} }, // duvet: own sateen (beds_from_photos.mjs)
   'za-104.glb': { d: [3351, 6703] },
   'za-105.glb': { d: [3351, 6703] },
   'za-106.glb': { d: [6000, 6000] },

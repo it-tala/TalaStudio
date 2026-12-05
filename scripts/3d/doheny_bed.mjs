@@ -27,7 +27,7 @@ for (const f of ['dh-101.glb', 'dh-102.glb']) {
   }
   swap(mat('TS_FABRIC'), 'public/3d/tex/fabric_col_1k.jpg', 'public/3d/tex/fabric_nrm_1k.jpg');
   mat('TS_FABRIC').setBaseColorFactor([...lin('#fbf4e8'), 1]).setRoughnessFactor(0.95);
-  swap(mat('TS_BEDDING'), 'scripts/3d/textures/sateen_col_1k.jpg', null, 0.35);
+  swap(mat('TS_BEDDING'), 'scripts/3d/textures/sateen_col_1k.jpg', null, 0.2);
   mat('TS_BEDDING').setBaseColorFactor([...lin('#f7f4ef'), 1]).setRoughnessFactor(0.9);
   mat('TS_BEDDING_B').setBaseColorFactor([...lin('#b3a18d'), 1]).setRoughnessFactor(0.92);
   await io.write(file, doc);
