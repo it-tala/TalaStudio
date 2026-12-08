@@ -39,10 +39,11 @@ export const collectionEntries: Entry[] = [
   // Silver Lake ("Antracite", SL-…): on from the 7 Dec 2026 release, bedroom, living and dining. Last in the list,
   // so it comes last in the landing page hero and in Collections. Its photo links are Drive files shared inside the
   // company only, so the build cannot read them yet: soon gives the rooms their place now, with the "Photos coming soon"
-  // picture on each item until its photos can be read (user, 4 Dec 2026).
-  { slug: 'silver-lake', name: 'Silver Lake', room: 'bedroom', description: null, published: true, soon: true, roomThumb: true },
+  // picture on each item until its photos can be read (user, 4 Dec 2026). Bedroom and dining copy from the buyer catalog
+  // (8 Dec 2026).
+  { slug: 'silver-lake', name: 'Silver Lake', room: 'bedroom', description: 'Ebonized mahogany, darkened by a traditional ebonizing process rather than a stain, so the grain stays alive under the finish. A panelled bed with a night table, six- and nine-drawer dressers and a tall boy to match.', published: true, soon: true, roomThumb: true },
   { slug: 'silver-lake-living', name: 'Silver Lake', room: 'living', description: 'A sofa and armchair framed in sculpted dark wood, with deep, soft seats. Made for the room people actually sit in.', published: true, soon: true, roomThumb: true },
-  { slug: 'silver-lake-dining', name: 'Silver Lake', room: 'dining', description: null, published: true, soon: true, roomThumb: true },
+  { slug: 'silver-lake-dining', name: 'Silver Lake', room: 'dining', description: 'A dining table with upholstered dining chairs, a credenza and a wall mirror, all in dark ebonized mahogany.', published: true, soon: true, roomThumb: true },
   { slug: 'brentwood', name: 'Brentwood', room: 'bedroom', description: null, published: false },
 ];
 
