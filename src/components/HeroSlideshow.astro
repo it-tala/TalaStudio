@@ -20,7 +20,7 @@
 import { srcsetOf, HERO_SIZES } from '../lib/content';
 interface Props {
   slides: { src: string; label: string; name: string; href: string; room: string; text: string; edge?: string | null; band?: string | null;
-    focus?: { portrait?: number }; motion?: { video: string; fadeAt?: number } | null }[];
+    focus?: { portrait?: number }; motion?: { move: string } | null }[];
 }
 const { slides } = Astro.props;
 // The first cover's sources are live; the others wait in data-srcset until the script loads them
@@ -59,22 +59,10 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
       data-room={s.room}
       data-name={s.name.replace(/ collection$/, '')}
       data-edge={s.edge ?? undefined}
+      data-move={s.motion?.move}
     >
       <span class="fill" aria-hidden="true">{pic(false)}</span>
       {pic(true)}
-      {s.motion && (
-        // Motion shot (src/data/hero-motion.mjs): hidden until the script plays it over the picture, then fades away into it
-        <video
-          class="motion"
-          {...(i === 0 ? { src: s.motion.video, preload: 'auto' } : { 'data-src': s.motion.video, preload: 'none' })}
-          data-fade-at={s.motion.fadeAt ?? 2.6}
-          muted
-          playsinline
-          disablepictureinpicture
-          aria-hidden="true"
-          tabindex="-1"
-        ></video>
-      )}
     </a>
   );
 })}
@@ -92,45 +80,8 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
 <script>
   import { preload, prefer } from '../lib/preload';
   // The arrows and dots switch pictures; nothing advances by itself.
-  // Motion shots: a cover's clip plays once, the first time the cover is shown, then fades into its photo. Only when the
-  // landing motion is on (html.motion: script, no "reduce motion") and the data saver is off.
-  const root = document.documentElement;
-  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-  const played = new WeakSet<HTMLElement>();
-  const playMotion = (hero: HTMLElement, slide: HTMLElement) => {
-    const video = slide.querySelector<HTMLVideoElement>('video.motion');
-    if (!video || played.has(slide) || saveData || !root.classList.contains('motion')) return;
-    played.add(slide);
-    if (video.dataset.src) { video.src = video.dataset.src; delete video.dataset.src; video.preload = 'auto'; }
-    const fadeAt = parseFloat(video.dataset.fadeAt || '2.6');
-    let done = false;
-    const end = () => {
-      if (done) return;
-      done = true;
-      clearTimeout(late);
-      slide.classList.remove('playing');
-      hero.classList.remove('filming');
-      setTimeout(() => video.pause(), 1200);
-    };
-    // A clip that has not started within 4 s is skipped: the photo shows
-    const late = setTimeout(end, 4000);
-    video.addEventListener('playing', () => {
-      clearTimeout(late);
-      slide.classList.add('playing');
-      hero.classList.add('filming');
-    }, { once: true });
-    video.addEventListener('timeupdate', () => { if (video.currentTime >= fadeAt) end(); });
-    video.addEventListener('ended', end);
-    video.addEventListener('error', end);
-    // Moving to another cover ends the clip at once
-    hero.addEventListener('hero-slide', end, { once: true });
-    video.currentTime = 0;
-    video.play().catch(end);
-  };
-
   document.querySelectorAll<HTMLElement>('.hero-full').forEach((hero) => {
     const slides = [...hero.querySelectorAll<HTMLElement>('.slide')];
-    if (slides[0]) playMotion(hero, slides[0]);
     const dots = [...hero.querySelectorAll<HTMLButtonElement>('.hero-dots button')];
     const names = [...hero.querySelectorAll<HTMLElement>('.hero-names a')];
     // A cover's sources go live (the <source>s first, so the <img> picks among them), and it is only switched in once
@@ -162,6 +113,15 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
     let cur = 0;
     let want = 0;
     // quiet: the collections section asked for this picture, so it is not told back
+    // Camera move (src/data/hero-motion.mjs, styles/motion.css): while a cover's picture is still travelling to its
+    // place, the hero copy stays out; it comes in once the picture has come to rest
+    slides.forEach((s) => {
+      if (!s.dataset.move) return;
+      const img = s.querySelector<HTMLImageElement>(':scope > picture img');
+      img?.addEventListener('animationstart', () => { if (s.classList.contains('on')) hero.classList.add('filming'); });
+      img?.addEventListener('animationend', () => hero.classList.remove('filming'));
+      img?.addEventListener('animationcancel', () => hero.classList.remove('filming'));
+    });
     const show = async (i: number, quiet = false) => {
       const next = (i + slides.length) % slides.length;
       want = next;
@@ -182,8 +142,6 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
       hero.classList.toggle('copy-off', cur !== 0);
       // The collections section further down follows: it shows the room of the collection on this picture
       if (!quiet) hero.dispatchEvent(new CustomEvent('hero-slide', { bubbles: true, detail: { href: slides[cur].getAttribute('href') } }));
-      // A cover with a motion shot plays it the first time it is shown
-      playMotion(hero, slides[cur]);
     };
     // The other way round: a room picked in the collections section shows its picture here. A room with no picture of
     // its own (Doheny living) shows its collection's picture.

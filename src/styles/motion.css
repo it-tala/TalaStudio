@@ -10,14 +10,20 @@ html.motion .hero-full .slide { transition: opacity .8s ease; }
 html.motion .hero-full .slide > picture img { transition: transform 2.4s var(--m-out); transform: scale(1.03); }
 html.motion.ready .hero-full .slide.on > picture img { transform: none; }
 
-/* Hero motion shot (src/data/hero-motion.mjs, after rh.com): a cover's clip lies over its photo, the same size and cut,
-   unseen until it plays. While it plays (.playing) the photo waits slightly enlarged and the hero copy stays out; at the
-   clip's fadeAt it fades away and the photo settles under it, then the copy comes in. */
-.hero-full .slide video.motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
-  opacity: 0; pointer-events: none; transition: opacity .9s ease; }
-@media (orientation: portrait) { .hero-full .slide video.motion { object-fit: cover; object-position: 50% 50%; } }
-html.motion .hero-full .slide.playing video.motion { opacity: 1; transition: none; }
-html.motion.ready .hero-full .slide.on.playing > picture img { transform: scale(1.03); }
+/* Hero camera moves (src/data/hero-motion.mjs, after rh.com, 11 Dec 2026): the cover's own photo travels like a camera
+   (a pan, a settle from close, a slight turn, a crane down) for about 2.8 s, slowing to a stop exactly on the photo as it
+   was taken, so there is no change from motion to still. Played each time the cover comes on, once the page is ready. */
+@keyframes hero-pan { from { transform: translateX(5%) scale(1.12); } to { transform: none; } }
+@keyframes hero-pan-back { from { transform: translateX(-5%) scale(1.12); } to { transform: none; } }
+@keyframes hero-settle { from { transform: scale(1.16); } to { transform: none; } }
+@keyframes hero-turn { from { transform: rotate(-2.2deg) scale(1.14); } to { transform: none; } }
+@keyframes hero-crane { from { transform: translateY(-5%) scale(1.12); } to { transform: none; } }
+html.motion.ready .hero-full .slide.on[data-move] > picture img { animation: 2.8s cubic-bezier(.16, 1, .3, 1) both; }
+html.motion.ready .hero-full .slide.on[data-move="pan"] > picture img { animation-name: hero-pan; }
+html.motion.ready .hero-full .slide.on[data-move="pan-back"] > picture img { animation-name: hero-pan-back; }
+html.motion.ready .hero-full .slide.on[data-move="settle"] > picture img { animation-name: hero-settle; }
+html.motion.ready .hero-full .slide.on[data-move="turn"] > picture img { animation-name: hero-turn; }
+html.motion.ready .hero-full .slide.on[data-move="crane"] > picture img { animation-name: hero-crane; }
 html.motion .hero-full.filming > .inner > .eyebrow,
 html.motion .hero-full.filming > .inner .hero-stack,
 html.motion .hero-full.filming > .inner > .text { opacity: 0; transform: translateY(10px); transition-delay: 0s; }
