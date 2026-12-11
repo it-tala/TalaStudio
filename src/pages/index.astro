@@ -7,6 +7,7 @@ import { story } from '../data/story';
 import { edgeBackground, photoRatio } from '../lib/edge';
 import { content, pictureId, srcsetOf, avifHashes, HERO_SIZES } from '../lib/content';
 import { focusOf } from '../data/hero-focus.mjs';
+import { motionOf } from '../data/hero-motion.mjs';
 import Picture from '../components/Picture.astro';
 import { showSection } from '../data/sections';
 import CtaBand from '../components/CtaBand.astro';
@@ -39,6 +40,8 @@ const heroSlides = await Promise.all([...withRoomShot].sort((x, y) => nameOrder.
     // The picture's own edge colours, shown in the cover until the picture is drawn
     band: await edgeBackground(imageUrl(c.hero_image_path)!, 16 / 9),
     focus: focusOf(`${slugify(c.name)}/${c.room}`),
+    // A short camera move that plays once and fades into this photo (src/data/hero-motion.mjs)
+    motion: motionOf(`${slugify(c.name)}/${c.room}`),
   })));
 // The first cover, fetched from the head before the page is read: the 9:16 phone picture on an upright screen, else the
 // 16:9 master, as AVIF (a browser without AVIF skips these and takes the <img>'s WebP). The same srcset and sizes as the
