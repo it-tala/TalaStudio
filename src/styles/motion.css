@@ -28,6 +28,13 @@ html.motion .hero-full.filming > .inner > .eyebrow,
 html.motion .hero-full.filming > .inner .hero-stack,
 html.motion .hero-full.filming > .inner > .text { opacity: 0; transform: translateY(10px); transition-delay: 0s; }
 
+/* Hero motion clip (hero-motion.mjs `video`): lies over its cover, the same size and cut, unseen until it plays. Its
+   last frame is the cover's picture, so it is simply taken away when it ends. */
+.hero-full .slide video.motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0;
+  pointer-events: none; transition: opacity .3s ease; }
+@media (orientation: portrait) { .hero-full .slide video.motion { object-fit: cover; } }
+html.motion .hero-full .slide.playing video.motion { opacity: 1; transition: none; }
+
 /* Hero copy: fades in, lifting a few pixels, eyebrow → headline → promise */
 html.motion .hero-full > .inner > .eyebrow,
 html.motion .hero-full > .inner .hero-stack,
