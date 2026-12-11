@@ -20,6 +20,8 @@ export const heroMotion = {
   'calabasas/living': { move: 'pan-back' },
   'beechwood/bedroom': { move: 'settle' },
   'zuma/bedroom': { move: 'pan' },
+  // Canva image-to-video from the cover, reversed at its own speed, last 2 s of the move dropped (11 Dec 2026)
+  'zuma/dining': { video: '/motion/zuma-dining.mp4' },
   'silver-lake/bedroom': { move: 'crane' },
 };
 
