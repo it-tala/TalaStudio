@@ -62,12 +62,8 @@ if (args.has('--if-missing') && existsSync(OUT)) process.exit(0);
 // ---------- storage: R2 (S3 API, signed with AWS SigV4) or a local folder ----------
 
 const r2 = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'ASSET_BASE_URL'].every((k) => process.env[k]);
-// Read-only (SYNC_READONLY=1 with ASSET_BASE_URL, no R2 keys; 14 Dec 2026): for the talastudio-preview worker
-// (preview.talastudio.net), which builds a branch without the R2 keys. Reads the manifest and pictures from the public
-// address and writes nothing, so a picture that is new or changed since the last build of main is missing there.
-const readOnly = !r2 && !!process.env.SYNC_READONLY && !!process.env.ASSET_BASE_URL;
 // Cloudflare's build machines: Workers Builds sets WORKERS_CI, Pages sets CF_PAGES
-if (!r2 && !readOnly && (process.env.WORKERS_CI || process.env.CF_PAGES)) {
+if (!r2 && (process.env.WORKERS_CI || process.env.CF_PAGES)) {
   console.error('sync-content: R2 is not set up (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, ASSET_BASE_URL).');
   console.error('Add them as build variables (Workers > talastudio > Settings > Build > Variables and secrets),');
   console.error('so the pictures go to R2 and not into the deploy. Runtime variables are not passed to the build.');
@@ -112,19 +108,6 @@ const store = r2
       },
       async has(key) { return (await r2Request('HEAD', key)).ok; },
       async del(key) { await r2Request('DELETE', key); },
-    }
-  : readOnly
-  ? {
-      base: process.env.ASSET_BASE_URL.replace(/\/$/, ''),
-      async get(key) {
-        const r = await fetch(`${this.base}/${key}`);
-        if (r.status === 404) return null;
-        if (!r.ok) throw new Error(`GET ${key}: ${r.status}`);
-        return Buffer.from(await r.arrayBuffer());
-      },
-      async put(key) { console.warn(`sync-content (read-only): not stored ${key}`); },
-      async has(key) { return (await fetch(`${this.base}/${key}`, { method: 'HEAD' })).ok; },
-      async del() {},
     }
   : {
       base: '/media',
