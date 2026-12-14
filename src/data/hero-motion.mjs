@@ -3,13 +3,10 @@
 // as its LP 1 LINK). Keys as in hero-focus.mjs: `<collection slug>/<room>`.
 //
 // The Drive files are shared with talaliving.com only, so the build cannot fetch them; they are copied by hand into
-// public/motion/ as web versions: 720 px high in the aspect of the cover's own LP photo (so video and photo sit in the
-// same box), H.264, 30 fps, no sound, faststart, plus the first frame as a .jpg poster.
-// Each clip ends exactly on its LP photo (user, 14 Dec 2026): over its last 5 s the shot is moved/zoomed bit by bit
-// onto the photo's framing, and the last 0.8 s morphs (optical flow) into the photo itself, so the last frame IS the
-// photo and the change to it does not show. Beechwood bedroom is cut at 12.4 s, where the source fades to black.
-// Revised clips from Drive folder 1VB3zYaM5HsmI5iGwvoOI-xizQhYGsG2_ (14 Dec 2026); Doheny bedroom, Calabasas living
-// and Palisades bedroom keep their first versions.
+// public/motion/ as web versions: 1280x720 (16:9, the cover's own box; the 4:3 and wider Silver Lake clips are cut to
+// it from the middle), H.264, 30 fps, no sound, faststart, plus the first frame as a .jpg poster.
+// Revised clips from Drive folder 1VB3zYaM5HsmI5iGwvoOI-xizQhYGsG2_ (14 Dec 2026); Doheny bedroom, Calabasas living and
+// Palisades bedroom keep their first versions. Beechwood bedroom is trimmed at 12.4 s, where the source fades to black.
 //
 // A cover not listed shows its photo as before. Without script, with "reduce motion" or "save data" no video plays.
 const v = (name, drive) => ({ video: `/motion/${name}.mp4`, poster: `/motion/${name}.jpg`, drive });
