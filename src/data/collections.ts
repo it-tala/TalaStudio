@@ -52,7 +52,9 @@ const SOON = '/placeholders/coming-soon.webp';
 function itemPictures(it: ContentItem, soon = false): NonNullable<Collection['gallery']> {
   const p = { ...it.photos };
   if (soon && !p.front && !p.perspective && !p.detail) { p.front = SOON; p.room ??= SOON; }
-  const product = [p.front, p.perspective, p.detail].filter((s): s is string => !!s);
+  // The same photo linked in two columns (e.g. RM 1 LINK and IT P LINK) is shown once, in its first place
+  const seen = new Set<string>(p.room ? [p.room] : []);
+  const product = [p.front, p.perspective, p.detail].filter((s): s is string => !!s && !seen.has(s) && !!seen.add(s));
   return [
     ...(p.room ? [{ src: p.room, name: it.name, folder: it.folder, cover: true }] : []),
     ...product.map((src, i) => ({ src, name: it.name, folder: it.folder, front: i === 0 })),
