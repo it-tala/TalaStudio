@@ -17,10 +17,14 @@
 // at the right size. The others carry their sources as data-srcset and are only fetched in the background once the page
 // is up (lib/preload); a cover is switched in only once its picture is decoded. Until then a cover shows its own edge
 // colours (--band).
+// Motion video (src/data/hero-motion.mjs, from VIDEO MOTION in the tracker, 14 Dec 2026): a cover that has one plays it
+// first, over its photo, then the video fades away and the photo stays. The first cover shows the video's first frame
+// (poster) from the start and plays as soon as the video can; the others fetch their video with their photo and are
+// only switched in once it can play (given up after 4 s: the photo is shown as before). Each video plays once per visit.
 import { srcsetOf, HERO_SIZES } from '../lib/content';
 interface Props {
   slides: { src: string; label: string; name: string; href: string; room: string; text: string; edge?: string | null; band?: string | null;
-    focus?: { portrait?: number } }[];
+    focus?: { portrait?: number }; motion?: { video: string; poster: string } | null }[];
 }
 const { slides } = Astro.props;
 // The first cover's sources are live; the others wait in data-srcset until the script loads them
@@ -50,7 +54,7 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
   );
   return (
     <a
-      class:list={['media', 'slide', { on: i === 0 }]}
+      class:list={['media', 'slide', { on: i === 0, 'has-clip': !!s.motion, 'clip-first': i === 0 && !!s.motion }]}
       href={s.href}
       aria-label={`${s.name}: ${s.label}`}
       aria-hidden={i === 0 ? undefined : 'true'}
@@ -62,6 +66,10 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
     >
       <span class="fill" aria-hidden="true">{pic(false)}</span>
       {pic(true)}
+      {s.motion && (
+        <video class="motion" muted playsinline disablepictureinpicture preload="none" aria-hidden="true" tabindex="-1"
+          data-src={s.motion.video} {...(i === 0 ? { poster: s.motion.poster } : { 'data-poster': s.motion.poster })}></video>
+      )}
     </a>
   );
 })}
@@ -79,6 +87,9 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
 <script>
   import { preload, prefer } from '../lib/preload';
   // The arrows and dots switch pictures; nothing advances by itself.
+  const root = document.documentElement;
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  const clipsOn = () => root.classList.contains('motion') && !saveData;
   document.querySelectorAll<HTMLElement>('.hero-full').forEach((hero) => {
     const slides = [...hero.querySelectorAll<HTMLElement>('.slide')];
     const dots = [...hero.querySelectorAll<HTMLButtonElement>('.hero-dots button')];
@@ -86,6 +97,36 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
     // A cover's sources go live (the <source>s first, so the <img> picks among them), and it is only switched in once
     // its picture is decoded, so it never fades in half-drawn
     const ready = new Map<HTMLElement, Promise<void>>();
+    // A cover's motion video starts loading; resolves once it can play through (or has failed, or after 4 s)
+    const clipReady = (s: HTMLElement) => {
+      const v = s.querySelector<HTMLVideoElement>('video.motion');
+      if (!v || !clipsOn()) return Promise.resolve();
+      if (v.dataset.src) {
+        if (v.dataset.poster) { v.poster = v.dataset.poster; delete v.dataset.poster; }
+        v.src = v.dataset.src; delete v.dataset.src; v.preload = 'auto'; v.load();
+      }
+      return new Promise<void>((done) => {
+        if (v.readyState >= 4) return done();
+        v.addEventListener('canplaythrough', () => done(), { once: true });
+        v.addEventListener('error', () => done(), { once: true });
+        setTimeout(done, 4000);
+      });
+    };
+    // Plays a cover's video once per visit; when it ends (or the cover is left) it fades away and the photo stays
+    const played = new WeakSet<HTMLElement>();
+    const playClip = (s: HTMLElement) => {
+      const v = s.querySelector<HTMLVideoElement>('video.motion');
+      if (!v || played.has(s) || !v.src || v.readyState < 2 || !clipsOn()) { s.classList.remove('clip-first'); return; }
+      played.add(s);
+      const end = () => { s.classList.remove('playing', 'clip-first'); v.pause(); };
+      s.classList.add('playing');
+      v.currentTime = 0;
+      v.addEventListener('ended', end, { once: true });
+      v.addEventListener('error', end, { once: true });
+      // Moving on to another cover stops it (after this change's own hero-slide event has gone out)
+      setTimeout(() => hero.addEventListener('hero-slide', end, { once: true }), 0);
+      v.play().catch(end);
+    };
     const load = (s: HTMLElement) => {
       if (!ready.has(s)) {
         // The front picture (the blurred fill before it is the same file)
@@ -97,7 +138,7 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
             if (m.dataset.src) { m.src = m.dataset.src; delete m.dataset.src; }
             m.loading = 'eager';
           });
-          ready.set(s, img.decode().catch(() => {}));
+          ready.set(s, Promise.all([img.decode().catch(() => {}), clipReady(s)]).then(() => {}));
         }
       }
       return ready.get(s)!;
@@ -105,6 +146,11 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
     // In the background with the page's other pictures (lib/preload): first the next four covers (and the one before,
     // for the left arrow), the rest later. Using the hero moves its covers ahead again.
     slides.forEach((s, i) => { if (i > 0) preload(`hero:${i}`, 'hero', i <= 4 || i === slides.length - 1 ? 0 : 3, () => load(s)); });
+    // The first cover: its video loads at once and plays when it can (its poster is on show meanwhile)
+    if (slides[0]?.classList.contains('clip-first')) {
+      if (!clipsOn()) slides[0].classList.remove('clip-first');
+      else clipReady(slides[0]).then(() => { if (slides[0].classList.contains('on')) playClip(slides[0]); else slides[0].classList.remove('clip-first'); });
+    }
     if (slides.length < 2) return;
     hero.addEventListener('pointerenter', () => prefer('hero'));
     hero.addEventListener('focusin', () => prefer('hero'));
@@ -118,6 +164,7 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
       await load(slides[next]);
       if (want !== next || next === cur) return; // a later click won, or nothing to change
       cur = next;
+      playClip(slides[cur]);
       slides.forEach((s, j) => {
         if (j === cur) { s.classList.add('on'); s.removeAttribute('aria-hidden'); s.removeAttribute('tabindex'); }
         else { s.classList.remove('on'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('tabindex', '-1'); }
