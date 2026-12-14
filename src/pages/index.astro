@@ -196,9 +196,7 @@ const materials = [
             ))}
           </div>
           <nav class="room-nav" aria-label={`${rooms[0].name} rooms`}>
-            {rooms.length > 1 && <button type="button" class="room-arrow prev" aria-label="Previous room">‹</button>}
             <span class="room-now"><span class="room-label">{rooms[0].name} · {roomName(rooms[0])}</span>{rooms.length > 1 && <small><span class="room-at">1</span> / {rooms.length}</small>}</span>
-            {rooms.length > 1 && <button type="button" class="room-arrow next" aria-label="Next room">›</button>}
             {groups.length > 1 && <>
               <button type="button" class="coll-jump prev">Previous collection</button>
               <button type="button" class="coll-jump next">Next collection</button>
@@ -363,16 +361,6 @@ const materials = [
       }, { passive: true });
       setRoom(p, slides[0].dataset.room!, slides[0].dataset.item);
     });
-    // Room arrows: the next or previous room's first slide, round from the last room to the first
-    const step = (by: number) => {
-      const p = panels[cur];
-      const rooms = roomsIn(p);
-      const slug = rooms[(rooms.indexOf(p.dataset.room!) + by + rooms.length) % rooms.length];
-      const at = slidesIn(p).findIndex((s) => s.dataset.room === slug);
-      setRoom(p, slug, slidesIn(p)[at]?.dataset.item);
-      jumpTo(p, at);
-      tell(p);
-    };
     // Background loading (lib/preload), so every collection opens with its pictures there: the panel on show first (its
     // first four room shots, then each item's card photo), then the other collections, then the viewer's photos.
     // A panel scrolled into view, pointed at or opened moves ahead.
@@ -391,8 +379,6 @@ const materials = [
       new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting)) prefer(g); }).observe(p);
       p.addEventListener('pointerenter', () => prefer(g));
     });
-    box.querySelectorAll('.room-arrow.prev').forEach((b) => b.addEventListener('click', () => step(-1)));
-    box.querySelectorAll('.room-arrow.next').forEach((b) => b.addEventListener('click', () => step(1)));
     // "Next collection" (right corner of the room row) and "Previous collection" (left corner) open the
     // next or previous collection at its first room, in page order, round at either end
     const jump = (by: number) => {
