@@ -27,7 +27,7 @@ const bandOf = (ratio: number, scale = 1) => {
   if (w < 0.99) return { wide: false, tall: true, size: +((1 - w) * 50).toFixed(2) };
   return { wide: false, tall: false, size: 0 };
 };
-const items = await Promise.all(groupItems(collection).filter((it) => (!only || only.includes(it.name)) && it.pics.some((p) => !p.spec)).map(async ({ name, folder, pics: grouped }) => {
+const found = await Promise.all(groupItems(collection).filter((it) => (!only || only.includes(it.name)) && it.pics.some((p) => !p.spec)).map(async ({ name, folder, pics: grouped }) => {
   // Room shots (covers) belong to the card slider, not here, unless an item has nothing else. The card and viewer open on the front view.
   const all = grouped.some((p) => !p.cover) ? grouped.filter((p) => !p.cover) : grouped;
   const pics = [...all.filter((p) => p.front), ...all.filter((p) => !p.front)];
@@ -45,6 +45,18 @@ const items = await Promise.all(groupItems(collection).filter((it) => (!only || 
   }));
   return { name, folder, srcs, fabrics, shownFabric, photos, bg: await edgeBackground(srcs[0]), fit: await cardFit(srcs[0]), band: bandOf(await photoRatio(srcs[0]), (await cardFit(srcs[0]))?.scale) };
 }));
+// Items with exactly the same photos (Silver Lake Queen and King Bed: one design, two sizes) share one card:
+// "Queen Bed / King Bed", both codes and both sizes under it. The first item keeps its photos, finishes and spec page.
+type Item = (typeof found)[number] & { also: { name: string; folder: string }[] };
+const items: Item[] = [];
+found.forEach((it) => {
+  const twin = items.find((k) => k.srcs.join('|') === it.srcs.join('|'));
+  if (twin) twin.also.push({ name: it.name, folder: it.folder });
+  else items.push({ ...it, also: [] });
+});
+const namesOf = (it: Item) => [it.name, ...it.also.map((a) => a.name)].join(' / ');
+const codesOf = (it: Item) => [it, ...it.also].map((x) => codeOf(x)).filter(Boolean).join(' / ') || null;
+const sizesOf = (it: Item) => [it, ...it.also].map((x) => specOf(x)?.size).filter((s): s is string => !!s);
 // The viewer shows every photo whole in a square (1:1); the space around it takes the photo's own edge colour
 const viewerSrcs = [...new Set(items.flatMap((it) => Object.values(it.photos).flat().concat(it.srcs)))];
 const squareBg = Object.fromEntries(await Promise.all(viewerSrcs.map(async (s) => [s, await edgeBackground(s, 1)])));
@@ -77,10 +89,10 @@ const specData = (it: { name: string; folder: string }) => {
     </div>
     <ul class="cat-grid">
       {items.map((it) => (
-        <li class="cat-item" data-name={it.name} data-code={codeOf(it) ?? undefined} data-desc={specOf(it)?.description ?? undefined} data-spec={specData(it) || undefined} data-srcs={JSON.stringify(it.srcs)} data-photos={JSON.stringify(it.photos)} data-sets={setsOf(it)}>
-          <button type="button" class="cat-card" aria-haspopup="dialog" aria-label={`View ${it.name}`}>
+        <li class="cat-item" data-name={namesOf(it)} data-names={JSON.stringify([it.name, ...it.also.map((a) => a.name)])} data-code={codeOf(it) ?? undefined} data-desc={specOf(it)?.description ?? undefined} data-spec={specData(it) || undefined} data-srcs={JSON.stringify(it.srcs)} data-photos={JSON.stringify(it.photos)} data-sets={setsOf(it)}>
+          <button type="button" class="cat-card" aria-haspopup="dialog" aria-label={`View ${namesOf(it)}`}>
             <span class:list={['frame', 'edge-fill', { 'fill-wide': it.band.wide, 'fill-tall': it.band.tall }]} data-fill={atWidth(it.srcs[0], 480)} style={[it.bg && `background:${it.bg}`, `--fill:${fillOf(it.srcs[0])}`, `--band:${it.band.size}%`, it.fit && `--fs:${it.fit.scale};--fx:${it.fit.shift}`].filter(Boolean).join(';')}>
-              <Picture src={it.srcs[0]} sizes="(max-width: 600px) 100vw, (max-width: 1000px) 50vw, 25vw" alt={`${collection.name} ${it.name}`} loading="lazy" style={it.fit ? `scale:${it.fit.scale};translate:${it.fit.shift}% ${it.fit.shiftY}%` : undefined} />
+              <Picture src={it.srcs[0]} sizes="(max-width: 600px) 100vw, (max-width: 1000px) 50vw, 25vw" alt={`${collection.name} ${namesOf(it)}`} loading="lazy" style={it.fit ? `scale:${it.fit.scale};translate:${it.fit.shift}% ${it.fit.shiftY}%` : undefined} />
             </span>
           </button>
           {woods.length > 0 && (
@@ -95,9 +107,9 @@ const specData = (it: { name: string; folder: string }) => {
               )}
             </div>
           )}
-          <span class="cat-name">{it.name}</span>
-          <span class="cat-views">{finishLine([shownWood ?? specOf(it)?.finish, it.shownFabric].filter((s): s is string => !!s), codeOf(it))}</span>
-          {specOf(it)?.size && <span class="cat-size">{specOf(it)!.size}</span>}
+          <span class="cat-name">{namesOf(it)}</span>
+          <span class="cat-views">{finishLine([shownWood ?? specOf(it)?.finish, it.shownFabric].filter((s): s is string => !!s), codesOf(it))}</span>
+          {sizesOf(it).map((size) => <span class="cat-size">{size}</span>)}
         </li>
       ))}
     </ul>

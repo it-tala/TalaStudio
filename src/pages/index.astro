@@ -325,7 +325,7 @@ const materials = [
       const at = p.querySelector('.room-at');
       if (at) at.textContent = String(rooms.indexOf(slug) + 1);
       p.querySelectorAll<HTMLElement>('.cat-item').forEach((li) => {
-        li.classList.toggle('is-now', !!item && li.dataset.name === item && li.closest<HTMLElement>('.room-cat')?.dataset.room === slug);
+        li.classList.toggle('is-now', !!item && (JSON.parse(li.dataset.names ?? '[]') as string[]).includes(item) && li.closest<HTMLElement>('.room-cat')?.dataset.room === slug);
       });
     };
     // Move a panel's slider to a slide without animation (the room is set first, so the scroll that follows tells no one)
