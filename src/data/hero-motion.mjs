@@ -6,16 +6,17 @@
 // public/motion/ as web versions: H.264, no sound, faststart, each at its own frame rate (24, 30 or 60 fps; no
 // conversion, which made every 4th frame repeat), plus the first frame as a .jpg poster.
 // 15 Dec 2026, new 5 s versions that end exactly on the LP photo, kept at their own 1920x1080 (zuma-bedroom 1280x720):
-// doheny-bedroom, beechwood-bedroom, beechwood-dining, zuma-bedroom, calabasas-living.
-// Still the earlier clips (1280x720, cut to 16:9): the rest. The tracker already links new versions of doheny-living and
-// calabasas-bedroom, but those files are over 10 MB and could not be fetched yet; drive ids below are the old ones.
+// doheny-bedroom, beechwood-bedroom, beechwood-dining, zuma-bedroom, calabasas-living, doheny-living (doheny_living_5detik
+// from tala-server, 08:49 UTC).
+// Still the earlier clips (1280x720, cut to 16:9): the rest. The tracker already links a new version of calabasas-bedroom,
+// but that file is over 10 MB and could not be fetched yet; drive ids below are the old ones.
 //
 // A cover not listed shows its photo as before. Without script, with "reduce motion" or "save data" no video plays.
 const v = (name, drive) => ({ video: `/motion/${name}.mp4`, poster: `/motion/${name}.jpg`, drive });
 
 export const heroMotion = {
   'doheny/bedroom': v('doheny-bedroom', '1iHNOR4kjWhI_ZjVrduLn59bXbAkHnf4n'),
-  'doheny/living': v('doheny-living', '1DVhbTg8Eygzins3n4x2gzwydETC5fUIC'),
+  'doheny/living': v('doheny-living', '1OG7PBjYwu0jWVBrCBdKT8erCjntrvvDw'),
   'calabasas/bedroom': v('calabasas-bedroom', '1MiXgYjWXB7_-G46XIBCo6MuY7aI3LLH7'),
   'calabasas/living': v('calabasas-living', '1MBFQBItbv5SLdNnuC8xuV41z8mOKIZgV'),
   'palisades/bedroom': v('palisades-bedroom', '12xhIWKqhZvwbH1tCLMJlcZXb04RGf9bF'),
