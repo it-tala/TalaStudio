@@ -6,7 +6,7 @@
 // public/motion/ as web versions: H.264, no sound, faststart, each at its own frame rate (24, 30 or 60 fps; no
 // conversion, which made every 4th frame repeat), plus the first frame as a .jpg poster.
 // 15 Dec 2026, new 5 s versions that end exactly on the LP photo, kept at their own 1920x1080 (zuma-bedroom 1280x720):
-// doheny-bedroom, beechwood-bedroom, beechwood-dining, zuma-bedroom.
+// doheny-bedroom, beechwood-bedroom, beechwood-dining, zuma-bedroom, calabasas-living.
 // Still the earlier clips (1280x720, cut to 16:9): the rest. The tracker already links new versions of doheny-living and
 // calabasas-bedroom, but those files are over 10 MB and could not be fetched yet; drive ids below are the old ones.
 //
@@ -17,7 +17,7 @@ export const heroMotion = {
   'doheny/bedroom': v('doheny-bedroom', '1iHNOR4kjWhI_ZjVrduLn59bXbAkHnf4n'),
   'doheny/living': v('doheny-living', '1DVhbTg8Eygzins3n4x2gzwydETC5fUIC'),
   'calabasas/bedroom': v('calabasas-bedroom', '1MiXgYjWXB7_-G46XIBCo6MuY7aI3LLH7'),
-  'calabasas/living': v('calabasas-living', '140yFk8A5yP9-YYVsZQE0AgWj9MDDf0FB'),
+  'calabasas/living': v('calabasas-living', '1MBFQBItbv5SLdNnuC8xuV41z8mOKIZgV'),
   'palisades/bedroom': v('palisades-bedroom', '12xhIWKqhZvwbH1tCLMJlcZXb04RGf9bF'),
   'beechwood/bedroom': v('beechwood-bedroom', '1uDa4fA4HD90PAJ0aBUfxa5vbbzvKekXb'),
   'beechwood/dining': v('beechwood-dining', '1U9_X-BItti1JEQ381zq2ayIg16cKrmiQ'),
