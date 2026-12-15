@@ -183,7 +183,7 @@ export const pages: Page[] = [
     // Layout and copy from TalaStudio_Who_We_Are.pdf. Founder photos are in public/team/.
     path: 'who-we-are',
     title: 'Who we are',
-    description: 'TalaStudio was founded by Evin Oshima: fresh, detailed furniture design brought to market in volume, at a very competitive price. Jepara, Indonesia.',
+    description: 'TalaStudio was founded by Evin Oshima and David Wormald: fresh, detailed furniture design brought to market in volume, at a very competitive price. Jepara, Indonesia.',
     blocks: [
       {
         type: 'rows',
