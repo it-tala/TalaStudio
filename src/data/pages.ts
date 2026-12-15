@@ -183,7 +183,7 @@ export const pages: Page[] = [
     // Layout and copy from TalaStudio_Who_We_Are.pdf. Founder photos are in public/team/.
     path: 'who-we-are',
     title: 'Who we are',
-    description: 'TalaStudio was founded by Evin Oshima and David Wormald: fresh, detailed furniture design brought to market in volume, at a very competitive price. Jepara, Indonesia.',
+    description: 'TalaStudio was founded by Evin Oshima: fresh, detailed furniture design brought to market in volume, at a very competitive price. Jepara, Indonesia.',
     blocks: [
       {
         type: 'rows',
@@ -191,7 +191,7 @@ export const pages: Page[] = [
         title: 'Who We Are',
         rows: [
           ['Our story', [
-            'TalaStudio was founded by Evin Oshima and David Wormald. They met 23 years ago, when David, then working for Palliser, walked into Evin’s booth at a furniture fair in Jakarta. Evin went on to design several collections for him, and the two have worked together on and off ever since.',
+            'TalaStudio was founded by Evin Oshima, a designer and maker who has worked in design and furniture since 1988. After years of running factories that made hotel interiors in China, the Philippines and Indonesia, he converted his own factory in Jepara into the TalaStudio studio, where a small in-house team now designs, samples and develops every collection.',
           ]],
           ['Why TalaStudio', [
             'Too much furniture at volume price points looked the same as it did 20 or 30 years ago. We believed buyers shouldn’t have to choose between fresh design and a competitive price. So we created TalaStudio to develop design-forward, lovingly detailed, interesting products and bring them to market in volume, at a very competitive price.',
