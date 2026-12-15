@@ -3,23 +3,25 @@
 // as its LP 1 LINK). Keys as in hero-focus.mjs: `<collection slug>/<room>`.
 //
 // The Drive files are shared with talaliving.com only, so the build cannot fetch them; they are copied by hand into
-// public/motion/ as web versions: 1280x720 (16:9, the cover's own box; the 4:3 and wider Silver Lake clips are cut to
-// it from the middle), H.264, 30 fps, no sound, faststart, plus the first frame as a .jpg poster.
-// Revised clips from Drive folder 1VB3zYaM5HsmI5iGwvoOI-xizQhYGsG2_ (14 Dec 2026); Doheny bedroom, Calabasas living and
-// Palisades bedroom keep their first versions. Beechwood bedroom is trimmed at 12.4 s, where the source fades to black.
+// public/motion/ as web versions: H.264, no sound, faststart, each at its own frame rate (24, 30 or 60 fps; no
+// conversion, which made every 4th frame repeat), plus the first frame as a .jpg poster.
+// 15 Dec 2026, new 5 s versions that end exactly on the LP photo, kept at their own 1920x1080 (zuma-bedroom 1280x720):
+// doheny-bedroom, beechwood-bedroom, beechwood-dining, zuma-bedroom.
+// Still the earlier clips (1280x720, cut to 16:9): the rest. The tracker already links new versions of doheny-living and
+// calabasas-bedroom, but those files are over 10 MB and could not be fetched yet; drive ids below are the old ones.
 //
 // A cover not listed shows its photo as before. Without script, with "reduce motion" or "save data" no video plays.
 const v = (name, drive) => ({ video: `/motion/${name}.mp4`, poster: `/motion/${name}.jpg`, drive });
 
 export const heroMotion = {
-  'doheny/bedroom': v('doheny-bedroom', '1v184EIkK5jwwv52uBKgrHml2v_XfF2MK'),
+  'doheny/bedroom': v('doheny-bedroom', '1iHNOR4kjWhI_ZjVrduLn59bXbAkHnf4n'),
   'doheny/living': v('doheny-living', '1DVhbTg8Eygzins3n4x2gzwydETC5fUIC'),
   'calabasas/bedroom': v('calabasas-bedroom', '1MiXgYjWXB7_-G46XIBCo6MuY7aI3LLH7'),
   'calabasas/living': v('calabasas-living', '140yFk8A5yP9-YYVsZQE0AgWj9MDDf0FB'),
   'palisades/bedroom': v('palisades-bedroom', '12xhIWKqhZvwbH1tCLMJlcZXb04RGf9bF'),
-  'beechwood/bedroom': v('beechwood-bedroom', '1hLIN5p3tgY2Jm4lfBG9SA0zenZJZjXcx'),
-  'beechwood/dining': v('beechwood-dining', '1E_zCNUS_PuSBXIqmiV10CSEKoAhT3K_E'),
-  'zuma/bedroom': v('zuma-bedroom', '1njbM0aD60oa69Pn3ahWasJ0uSipBGStZ'),
+  'beechwood/bedroom': v('beechwood-bedroom', '1uDa4fA4HD90PAJ0aBUfxa5vbbzvKekXb'),
+  'beechwood/dining': v('beechwood-dining', '1U9_X-BItti1JEQ381zq2ayIg16cKrmiQ'),
+  'zuma/bedroom': v('zuma-bedroom', '1X8wXYjb9RUjySekW9X1rsCPR4fJdJzKp'),
   'zuma/living': v('zuma-living', '1YVuf7YZ8d0_KGL-XCesq88fyTGe1g5GL'),
   'zuma/dining': v('zuma-dining', '1hFDeZTRFQb-qwgwq896CCQ0jcI-uz_VW'),
   'silver-lake/bedroom': v('silver-lake-bedroom', '1dgh3yOQYX1pCo7lb-HfHv5w_WSqr1Tgs'),
