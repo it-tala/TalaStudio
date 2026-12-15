@@ -3,6 +3,12 @@
 Astro static site for talastudio.net. README.md covers running, content pipeline and pages. Pushing `main` rebuilds the
 live site (Cloudflare Workers Builds, about a minute). Work on a branch and merge to `main` only when asked.
 
+# Buyer portal backend (v2)
+
+Schema `commerce` (buyer companies, container builder, proforma invoices, orders, payments, shipments). SQL in
+`supabase/commerce/`, guide `docs/buyer-backend.md`, local test `supabase/commerce/test/run.sh`. Buyers register without
+approval; submitting a container makes the PI automatically unless a review reason applies.
+
 # Visitor tracker: making links
 
 The site logs visits to Supabase. Two kinds of tracked link:
