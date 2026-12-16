@@ -11,9 +11,9 @@
 // 16 Dec 2026, new 5 s clips from the tracker's VIDEO MOTION column, each at its own size and frame rate: zuma-living,
 // zuma-dining (1280x720, 24 fps), silver-lake-bedroom (1280x720, 60 fps), silver-lake-living (1136x800, 24 fps),
 // silver-lake-dining (1280x720, 24 fps).
-// Still the earlier clips: palisades-bedroom (the tracker still links that one) and calabasas-bedroom. The tracker links a
-// new calabasas-bedroom (1HDdcpgxMN5U81mV_uxoUf4YLfajRdwLe, 15 MB), but it is over the 10 MB connector download limit, so the
-// old clip and its old drive id stay until a smaller copy is uploaded.
+// 16 Dec 2026, calabasas-bedroom: the new 5 s clip (1920x1080, 24 fps); the 15 MB Drive file was over the connector limit,
+// so the user uploaded it to the chat directly.
+// Still the earlier clip: palisades-bedroom (the tracker still links that one).
 //
 // A cover not listed shows its photo as before. Without script, with "reduce motion" or "save data" no video plays.
 const v = (name, drive) => ({ video: `/motion/${name}.mp4`, poster: `/motion/${name}.jpg`, drive });
@@ -21,7 +21,7 @@ const v = (name, drive) => ({ video: `/motion/${name}.mp4`, poster: `/motion/${n
 export const heroMotion = {
   'doheny/bedroom': v('doheny-bedroom', '1iHNOR4kjWhI_ZjVrduLn59bXbAkHnf4n'),
   'doheny/living': v('doheny-living', '1OG7PBjYwu0jWVBrCBdKT8erCjntrvvDw'),
-  'calabasas/bedroom': v('calabasas-bedroom', '1MiXgYjWXB7_-G46XIBCo6MuY7aI3LLH7'),
+  'calabasas/bedroom': v('calabasas-bedroom', '1HDdcpgxMN5U81mV_uxoUf4YLfajRdwLe'),
   'calabasas/living': v('calabasas-living', '1MBFQBItbv5SLdNnuC8xuV41z8mOKIZgV'),
   'palisades/bedroom': v('palisades-bedroom', '12xhIWKqhZvwbH1tCLMJlcZXb04RGf9bF'),
   'beechwood/bedroom': v('beechwood-bedroom', '1uDa4fA4HD90PAJ0aBUfxa5vbbzvKekXb'),
