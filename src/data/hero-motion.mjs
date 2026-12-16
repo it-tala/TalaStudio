@@ -20,24 +20,28 @@
 // 16 Dec 2026, newest clips from the user, also 60 fps at 1440p (from 720p sources): zuma-living, zuma-dining,
 // silver-lake-dining (2560x1440, CRF 23), silver-lake-living (2044x1440, own aspect, CRF 21), silver-lake-bedroom
 // (already 60 fps, only upscaled, CRF 23). Every listed clip is now 60 fps.
+// 16 Dec 2026 (evening), new tracker VIDEO MOTION clips for every room except palisades-bedroom (unchanged): all 60 fps
+// sources, re-encoded without sound (H.264 CRF 21 for the 2560x1440 sources, 720p sources lanczos-upscaled to 1440p at
+// CRF 23; silver-lake-living 2044x1440, own aspect). Last frames checked: each ends on its room shot. Doheny living and
+// Calabasas bedroom came from the user's chat upload (Drive files over the 10 MB connector limit).
 //
 // A cover not listed shows its photo as before. Without script, with "reduce motion" or "save data" no video plays.
 const v = (name, drive) => ({ video: `/motion/${name}.mp4`, poster: `/motion/${name}.jpg`, drive });
 
 export const heroMotion = {
-  'doheny/bedroom': v('doheny-bedroom', '1iHNOR4kjWhI_ZjVrduLn59bXbAkHnf4n'),
-  'doheny/living': v('doheny-living', '1OG7PBjYwu0jWVBrCBdKT8erCjntrvvDw'),
-  'calabasas/bedroom': v('calabasas-bedroom', '1HDdcpgxMN5U81mV_uxoUf4YLfajRdwLe'),
-  'calabasas/living': v('calabasas-living', '1MBFQBItbv5SLdNnuC8xuV41z8mOKIZgV'),
+  'doheny/bedroom': v('doheny-bedroom', '1ilf_cOFHGY0EtgnHoJ9vX8D8cwECrg44'),
+  'doheny/living': v('doheny-living', '1iWoqJSaBRLNNM6eLpkg306eOPT0nU2d4'),
+  'calabasas/bedroom': v('calabasas-bedroom', '1Ouoz0Qhx_KUIUUICAfuwvPSS0e0JJeke'),
+  'calabasas/living': v('calabasas-living', '15vJYE4M3zwftPgLMzwktNzPF7Q2UtKc5'),
   'palisades/bedroom': v('palisades-bedroom', '12xhIWKqhZvwbH1tCLMJlcZXb04RGf9bF'),
-  'beechwood/bedroom': v('beechwood-bedroom', '1uDa4fA4HD90PAJ0aBUfxa5vbbzvKekXb'),
-  'beechwood/dining': v('beechwood-dining', '1U9_X-BItti1JEQ381zq2ayIg16cKrmiQ'),
-  'zuma/bedroom': v('zuma-bedroom', '1X8wXYjb9RUjySekW9X1rsCPR4fJdJzKp'),
-  'zuma/living': v('zuma-living', '15CbFmuIfxvbzmMi7L675LpmGRVc48QEl'),
-  'zuma/dining': v('zuma-dining', '1HJW-o9zUaIfTErqPCMWYRIqb_l2gF4D1'),
-  'silver-lake/bedroom': v('silver-lake-bedroom', '1Zw8Vie0xjyQJX5NlrPDm2_sufOo87H9v'),
-  'silver-lake/living': v('silver-lake-living', '1Fht2vPzWn5GBQqgPMEkj7PhIPFZkYsTl'),
-  'silver-lake/dining': v('silver-lake-dining', '15i4Bd4sKtpbE1riLInnfDigo5yA4LNR7'),
+  'beechwood/bedroom': v('beechwood-bedroom', '1Ij60PlC0HDuU6qpE0IxJbTpXlQF0_Sln'),
+  'beechwood/dining': v('beechwood-dining', '16ljQeuKn3cFNLM8fNWto4MQzazlWRTei'),
+  'zuma/bedroom': v('zuma-bedroom', '1IKnqiVPpgo5vzHs4ifIBMBC_9CGTXj5r'),
+  'zuma/living': v('zuma-living', '1RBee5oEAIjVJBU6-nmQ9iakP0l3dcK4N'),
+  'zuma/dining': v('zuma-dining', '1PcrcJ8h7p2A5H9KhRASisLJ35xKjSpP2'),
+  'silver-lake/bedroom': v('silver-lake-bedroom', '1vFZqUgEYGKi0jKq-T878OvA9LRLCOSJh'),
+  'silver-lake/living': v('silver-lake-living', '1BzVUrcUu1EhzWHRkmDd7RgliG6U7_8VH'),
+  'silver-lake/dining': v('silver-lake-dining', '1nLF-yTgm_YE4fTbEciv4UQ6zmBSxWOl7'),
 };
 
 export const motionOf = (key) => heroMotion[key] ?? null;
