@@ -16,7 +16,10 @@
 // Still the earlier clip: palisades-bedroom (the tracker still links that one).
 // 16 Dec 2026, smooth 60 fps at 2560x1440 (motion-interpolated with ffmpeg minterpolate, then lanczos upscale; H.264
 // CRF 21, posters 1280x720): doheny-bedroom, doheny-living, calabasas-bedroom, calabasas-living, beechwood-bedroom,
-// beechwood-dining, zuma-bedroom, palisades-bedroom. Not yet: zuma-living, zuma-dining, silver-lake-*.
+// beechwood-dining, zuma-bedroom, palisades-bedroom.
+// 16 Dec 2026, newest clips from the user, also 60 fps at 1440p (from 720p sources): zuma-living, zuma-dining,
+// silver-lake-dining (2560x1440, CRF 23), silver-lake-living (2044x1440, own aspect, CRF 21), silver-lake-bedroom
+// (already 60 fps, only upscaled, CRF 23). Every listed clip is now 60 fps.
 //
 // A cover not listed shows its photo as before. Without script, with "reduce motion" or "save data" no video plays.
 const v = (name, drive) => ({ video: `/motion/${name}.mp4`, poster: `/motion/${name}.jpg`, drive });
