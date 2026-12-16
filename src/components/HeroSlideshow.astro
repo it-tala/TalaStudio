@@ -64,7 +64,7 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
       data-name={s.name.replace(/ collection$/, '')}
       data-edge={s.edge ?? undefined}
     >
-      <span class="fill" aria-hidden="true">{pic(false)}</span>
+      <span class="fill" aria-hidden="true">{pic(false)}{s.motion && <canvas class="fill-clip" width="64" height="36"></canvas>}</span>
       {pic(true)}
       {s.motion && (
         <video class="motion" muted playsinline disablepictureinpicture preload="none" aria-hidden="true" tabindex="-1"
@@ -114,28 +114,42 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
     };
     // Plays a cover's video once per visit. When it ends it stays on its last frame (no fade into the photo: the two
     // never line up exactly). Once the cover is left, the video is put away out of sight, so coming back shows the photo.
+    // The blurred copy at the sides of a wide window follows the video (a 64x36 canvas, blurred like the photo's fill),
+    // so the sides change with the picture instead of snapping to dark when it starts (16 Dec 2026).
     const played = new WeakSet<HTMLElement>();
+    const SLIDE_FADE = 1600; // the slides' crossfade in motion.css (1.5 s), plus a little
     const playClip = (s: HTMLElement) => {
       const v = s.querySelector<HTMLVideoElement>('video.motion');
       if (!v || played.has(s) || !v.src || v.readyState < 2 || !clipsOn()) { s.classList.remove('clip-first'); return; }
       played.add(s);
-      const off = () => { s.classList.remove('playing', 'clip-first'); v.pause(); };
-      s.classList.add('playing');
+      const c = s.querySelector<HTMLCanvasElement>('canvas.fill-clip');
+      const g = c?.getContext('2d', { alpha: false });
+      let raf = 0;
+      let last = -1;
+      const draw = () => {
+        if (g && v.currentTime !== last) { last = v.currentTime; try { g.drawImage(v, 0, 0, c!.width, c!.height); } catch { /* not drawable yet */ } }
+      };
+      const loop = () => { draw(); raf = v.paused || v.ended ? 0 : requestAnimationFrame(loop); };
+      const off = () => { cancelAnimationFrame(raf); s.classList.remove('playing', 'clip-first'); v.pause(); };
       v.currentTime = 0;
+      draw();
+      s.classList.add('playing');
       v.addEventListener('error', off, { once: true });
-      // Moving on to another cover: the video is taken away once this cover has faded out (the slide's .8 s crossfade),
-      // so the photo never shows through it on the way out; unless the cover is back on show by then (it then keeps
-      // the still last frame for this visit)
+      v.addEventListener('playing', () => { if (!raf) raf = requestAnimationFrame(loop); });
+      // The last frame stays on the canvas too
+      v.addEventListener('ended', () => { last = -1; draw(); }, { once: true });
+      // Moving on to another cover: the video is taken away once this cover has faded out, so the photo never shows
+      // through it on the way out; unless the cover is back on show by then (it then keeps its still last frame)
       const leave = () => {
         v.pause();
         setTimeout(() => {
           if (!s.classList.contains('on')) { s.classList.add('clip-gone'); off(); }
           else hero.addEventListener('hero-slide', leave, { once: true });
-        }, 900);
+        }, SLIDE_FADE);
       };
       // (after this change's own hero-slide event has gone out)
       setTimeout(() => hero.addEventListener('hero-slide', leave, { once: true }), 0);
-      v.play().catch(off);
+      v.play().then(() => { if (!raf) raf = requestAnimationFrame(loop); }).catch(off);
     };
     const load = (s: HTMLElement) => {
       if (!ready.has(s)) {
