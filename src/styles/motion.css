@@ -16,7 +16,7 @@ html.motion.ready .hero-full .slide.on > picture img { transform: none; }
 
 /* Hero motion video (hero-motion.mjs, VIDEO MOTION in the tracker, 14 Dec 2026): lies over its cover in the photo's own
    16:9 box, unseen until it plays; the first cover shows its poster from the start. When it ends it holds its last frame; the photo
-   only takes its place after the cover has been left (16 Dec 2026). While it plays the blurred sides follow the video (see below). */
+   only takes its place after the cover has been left (16 Dec 2026). The blurred photo stays at the sides. */
 .hero-full .slide video.motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0;
   pointer-events: none; transition: opacity 1.2s ease; }
 @media (orientation: portrait) { .hero-full .slide video.motion { object-fit: cover; object-position: var(--px, 50%) 50%; } }
@@ -24,16 +24,10 @@ html.motion .hero-full .slide.playing video.motion,
 html.motion .hero-full .slide.clip-first video.motion { opacity: 1; transition: none; }
 /* 16 Dec 2026: a played video is put away unseen once its cover has faded out (no fade of its own), so the cover shows
    its photo when the visitor comes back */
-.hero-full .slide.clip-gone video.motion, .hero-full .slide.clip-gone .fill, .hero-full .slide.clip-gone canvas.fill-clip { transition: none; }
+.hero-full .slide.clip-gone video.motion { transition: none; }
 .hero-full .slide .fill { transition: opacity 1.2s ease; }
-/* The first cover before its video runs: dark sides beside the poster (as before) */
-html.motion .hero-full .slide.clip-first:not(.playing) .fill { opacity: 0; transition: none; }
-html.motion .hero-full .slide.clip-first:not(.playing) { background: #14110f; }
-/* While a video plays (and on its last frame) the sides show a blurred copy of the video itself, drawn into a small
-   canvas, instead of switching to dark at once (that switch was the flash at the left and right, 16 Dec 2026) */
-.hero-full .slide .fill canvas.fill-clip { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-  filter: blur(28px) saturate(1.05); transform: scale(1.12); opacity: 0; }
-html.motion .hero-full .slide.playing .fill canvas.fill-clip { opacity: 1; }
+/* The blurred photo stays at the sides the whole time, before, during and after the video (17 Dec 2026): it does not
+   move, so the eye stays on the video. (It used to be dimmed to dark, then replaced by a blurred copy of the video.) */
 
 /* Hero copy: fades in, lifting a few pixels, eyebrow → headline → promise */
 html.motion .hero-full > .inner > .eyebrow,
