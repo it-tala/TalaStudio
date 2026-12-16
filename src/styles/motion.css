@@ -11,13 +11,16 @@ html.motion .hero-full .slide > picture img { transition: transform 2.4s var(--m
 html.motion.ready .hero-full .slide.on > picture img { transform: none; }
 
 /* Hero motion video (hero-motion.mjs, VIDEO MOTION in the tracker, 14 Dec 2026): lies over its cover in the photo's own
-   16:9 box, unseen until it plays; the first cover shows its poster from the start. When it ends it fades away into the
-   photo. While it plays the blurred photo beside it is dimmed away, so a lit photo does not show next to a dark shot. */
+   16:9 box, unseen until it plays; the first cover shows its poster from the start. When it ends it holds its last frame; the photo
+   only takes its place after the cover has been left (16 Dec 2026). While it plays the blurred photo beside it is dimmed away, so a lit photo does not show next to a dark shot. */
 .hero-full .slide video.motion { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0;
   pointer-events: none; transition: opacity 1.2s ease; }
 @media (orientation: portrait) { .hero-full .slide video.motion { object-fit: cover; object-position: var(--px, 50%) 50%; } }
 html.motion .hero-full .slide.playing video.motion,
 html.motion .hero-full .slide.clip-first video.motion { opacity: 1; transition: none; }
+/* 16 Dec 2026: a played video is put away unseen once its cover has faded out (no fade of its own), so the cover shows
+   its photo when the visitor comes back */
+.hero-full .slide.clip-gone video.motion, .hero-full .slide.clip-gone .fill { transition: none; }
 .hero-full .slide .fill { transition: opacity 1.2s ease; }
 html.motion .hero-full .slide.playing .fill,
 html.motion .hero-full .slide.clip-first .fill { opacity: 0; transition: none; }

@@ -18,7 +18,7 @@
 // is up (lib/preload); a cover is switched in only once its picture is decoded. Until then a cover shows its own edge
 // colours (--band).
 // Motion video (src/data/hero-motion.mjs, from VIDEO MOTION in the tracker, 14 Dec 2026): a cover that has one plays it
-// first, over its photo, then the video fades away and the photo stays. The first cover shows the video's first frame
+// first, over its photo, and stops on its last frame; once the cover is left the photo takes its place (16 Dec 2026). The first cover shows the video's first frame
 // (poster) from the start and plays as soon as the video can; the others fetch their video with their photo and are
 // only switched in once it can play (given up after 4 s: the photo is shown as before). Each video plays once per visit.
 import { srcsetOf, HERO_SIZES } from '../lib/content';
@@ -112,20 +112,30 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
         setTimeout(done, 4000);
       });
     };
-    // Plays a cover's video once per visit; when it ends (or the cover is left) it fades away and the photo stays
+    // Plays a cover's video once per visit. When it ends it stays on its last frame (no fade into the photo: the two
+    // never line up exactly). Once the cover is left, the video is put away out of sight, so coming back shows the photo.
     const played = new WeakSet<HTMLElement>();
     const playClip = (s: HTMLElement) => {
       const v = s.querySelector<HTMLVideoElement>('video.motion');
       if (!v || played.has(s) || !v.src || v.readyState < 2 || !clipsOn()) { s.classList.remove('clip-first'); return; }
       played.add(s);
-      const end = () => { s.classList.remove('playing', 'clip-first'); v.pause(); };
+      const off = () => { s.classList.remove('playing', 'clip-first'); v.pause(); };
       s.classList.add('playing');
       v.currentTime = 0;
-      v.addEventListener('ended', end, { once: true });
-      v.addEventListener('error', end, { once: true });
-      // Moving on to another cover stops it (after this change's own hero-slide event has gone out)
-      setTimeout(() => hero.addEventListener('hero-slide', end, { once: true }), 0);
-      v.play().catch(end);
+      v.addEventListener('error', off, { once: true });
+      // Moving on to another cover: the video is taken away once this cover has faded out (the slide's .8 s crossfade),
+      // so the photo never shows through it on the way out; unless the cover is back on show by then (it then keeps
+      // the still last frame for this visit)
+      const leave = () => {
+        v.pause();
+        setTimeout(() => {
+          if (!s.classList.contains('on')) { s.classList.add('clip-gone'); off(); }
+          else hero.addEventListener('hero-slide', leave, { once: true });
+        }, 900);
+      };
+      // (after this change's own hero-slide event has gone out)
+      setTimeout(() => hero.addEventListener('hero-slide', leave, { once: true }), 0);
+      v.play().catch(off);
     };
     const load = (s: HTMLElement) => {
       if (!ready.has(s)) {
