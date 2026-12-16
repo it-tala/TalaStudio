@@ -14,6 +14,9 @@
 // 16 Dec 2026, calabasas-bedroom: the new 5 s clip (1920x1080, 24 fps); the 15 MB Drive file was over the connector limit,
 // so the user uploaded it to the chat directly.
 // Still the earlier clip: palisades-bedroom (the tracker still links that one).
+// 16 Dec 2026, smooth 60 fps at 2560x1440 (motion-interpolated with ffmpeg minterpolate, then lanczos upscale; H.264
+// CRF 21, posters 1280x720): doheny-bedroom, doheny-living, calabasas-bedroom, calabasas-living, beechwood-bedroom,
+// beechwood-dining, zuma-bedroom, palisades-bedroom. Not yet: zuma-living, zuma-dining, silver-lake-*.
 //
 // A cover not listed shows its photo as before. Without script, with "reduce motion" or "save data" no video plays.
 const v = (name, drive) => ({ video: `/motion/${name}.mp4`, poster: `/motion/${name}.jpg`, drive });
