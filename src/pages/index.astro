@@ -75,7 +75,14 @@ const roomName = (c: (typeof all)[number]) => roomLabel(c.room).replace(/ collec
 const pickCovers = (c: (typeof all)[number]) => {
   const items = groupItems(c);
   const used = new Set<string>(items.flatMap((it) => it.pics.filter((p) => !p.cover && !p.spec).map((p) => pictureId(p.src))));
+  // Pieces with the same product photos are one design in several sizes (Silver Lake Queen and King Bed) and share one
+  // card in the catalog, so they get one room shot too: the first piece's, even when the sheet links each size's room
+  // shot separately.
+  const twins = new Set<string>();
   return items.flatMap((it) => {
+    const sig = it.pics.filter((p) => !p.cover && !p.spec).map((p) => pictureId(p.src)).sort().join('|');
+    if (sig && twins.has(sig)) return [];
+    if (sig) twins.add(sig);
     const pick = it.pics.find((p) => p.cover && !used.has(pictureId(p.src)));
     if (!pick) return [];
     used.add(pictureId(pick.src));

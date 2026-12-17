@@ -191,7 +191,7 @@ export const pages: Page[] = [
         title: 'Who We Are',
         rows: [
           ['Our story', [
-            'TalaStudio was founded by Evin Oshima and David Wormald. They met 23 years ago, when David, then working for Palliser, walked into Evin’s booth at a furniture fair in Jakarta. Evin went on to design several collections for him, and the two have worked together on and off ever since.',
+            'TalaStudio was founded by Evin Oshima, a designer and maker who has worked in design and furniture since 1988. After years of running factories that made hotel interiors in China, the Philippines and Indonesia, he converted his own factory in Jepara into the TalaStudio studio, where a small in-house team now designs, samples and develops every collection.',
           ]],
           ['Why TalaStudio', [
             'Too much furniture at volume price points looked the same as it did 20 or 30 years ago. We believed buyers shouldn’t have to choose between fresh design and a competitive price. So we created TalaStudio to develop design-forward, lovingly detailed, interesting products and bring them to market in volume, at a very competitive price.',
@@ -204,10 +204,8 @@ export const pages: Page[] = [
         ],
         peopleLabel: 'The founders',
         people: [
-          { name: 'Evin Oshima', role: 'Director of Operations', photo: '/team/evin-oshima-2.jpg',
+          { name: 'Evin Oshima', role: 'Design Director', photo: '/team/evin-oshima-2.jpg',
             text: 'Evin handles operations and design. He is a designer and a maker who has been in design and furniture since 1988, and has run factories making hotel interiors in China, the Philippines and Indonesia. He lives in Jepara, Indonesia, where he recently converted his factory into the TalaStudio studio.' },
-          { name: 'David Wormald', role: 'Director of Marketing', photo: '/team/david-wormald.jpg',
-            text: 'David has been in the furniture industry for more than 30 years. He has worked with Palliser, Lane, Natuzzi and other major brands, as well as large manufacturers across Asia. As Director of Marketing, he leads sales, marketing, product development and sourcing, along with upholstery, trend and merchandising. David is based in Vietnam.' },
         ],
         outro: 'To see how we design and build, visit <a href="/how-we-work">How We Work</a>. To talk about a collection, <a href="/contact">contact us</a>.',
       },
@@ -234,8 +232,7 @@ export const pages: Page[] = [
           { kind: 'pinterest', href: 'https://id.pinterest.com/talastudioofficial/' },
         ],
         people: [
-          { role: 'Director of Sales', name: 'David Wormald', email: 'david@talastudio.net', phone: '+61-448-440-418' },
-          { role: 'Director of Operations', name: 'Evin Oshima', email: 'evin@talastudio.net', phone: '+62-812-3661-7795' },
+          { role: 'Design Director', name: 'Evin Oshima', email: 'evin@talastudio.net', phone: '+62-812-3661-7795' },
         ],
         cards: [
           { title: 'General', html: '<a href="mailto:hello@talastudio.net">hello@talastudio.net</a>' },
