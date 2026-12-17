@@ -55,8 +55,6 @@ found.forEach((it) => {
   else items.push({ ...it, also: [] });
 });
 const namesOf = (it: Item) => [it.name, ...it.also.map((a) => a.name)].join(' / ');
-// FOB price under the size (twins: one price per size, in the same order)
-const pricesOf = (it: Item) => [it, ...it.also].map((x) => specOf(x)?.price).filter((s): s is string => !!s);
 const codesOf = (it: Item) => [it, ...it.also].map((x) => codeOf(x)).filter(Boolean).join(' / ') || null;
 const sizesOf = (it: Item) => [it, ...it.also].map((x) => specOf(x)?.size).filter((s): s is string => !!s);
 // The viewer shows every photo whole in a square (1:1); the space around it takes the photo's own edge colour
@@ -79,7 +77,7 @@ const codeOf = (it: { name: string; folder: string }) => specOf(it)?.code ?? nul
 const specData = (it: { name: string; folder: string }) => {
   const s = specOf(it);
   return s && JSON.stringify({
-    collection: collection.name, name: it.name, code: s.code, price: s.price, category: s.category, size: s.size, sizeIn: s.sizeIn,
+    collection: collection.name, name: it.name, code: s.code, category: s.category, size: s.size, sizeIn: s.sizeIn,
     notes: s.specification, finishes: s.finishes, handle: s.handle,
   });
 };
@@ -112,7 +110,6 @@ const specData = (it: { name: string; folder: string }) => {
           <span class="cat-name">{namesOf(it)}</span>
           <span class="cat-views">{finishLine([shownWood ?? specOf(it)?.finish, it.shownFabric].filter((s): s is string => !!s), codesOf(it))}</span>
           {sizesOf(it).map((size) => <span class="cat-size">{size}</span>)}
-          {pricesOf(it).length > 0 && <span class="cat-price">{pricesOf(it).join(' / ')}</span>}
         </li>
       ))}
     </ul>
@@ -173,12 +170,12 @@ const specData = (it: { name: string; folder: string }) => {
   // The spec page, the viewer's last slide, laid out like the printed spec sheet: the item's photos (front large,
   // perspective and detail beside it, in the finish picked), then its code, category, finishes, hardware, size and notes
   type Swatch = { name: string; swatch: string | null };
-  type Spec = { collection: string; name: string; code: string | null; price: string | null; category: string; size: string | null; sizeIn: string | null; notes: string[]; finishes: Swatch[]; handle: Swatch | null };
+  type Spec = { collection: string; name: string; code: string | null; category: string; size: string | null; sizeIn: string | null; notes: string[]; finishes: Swatch[]; handle: Swatch | null };
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   function specPage(s: Spec, photos: string[]) {
     const rows = [
       ['Product', `${s.collection} ${s.name}`], ['Code', s.code], ['Category', s.category],
-      ['Finish', s.finishes.map((f) => f.name).join(', ')], ['Hardware', s.handle?.name], ['Price', s.price],
+      ['Finish', s.finishes.map((f) => f.name).join(', ')], ['Hardware', s.handle?.name],
     ].filter(([, v]) => v);
     const dims = [['(IN)', s.sizeIn?.replace(/ in$/, '').replace(/ × /g, '  ')], ['(MM)', s.size]].filter(([, v]) => v);
     const swatches = [...s.finishes, ...(s.handle ? [s.handle] : [])].filter((f) => f.swatch);
@@ -230,7 +227,6 @@ const specData = (it: { name: string; folder: string }) => {
   .sw:focus-visible { outline: 1px solid var(--text); }
   .cat-name { margin-top: 14px; font-family: 'Cormorant Garamond', Georgia, serif; font-size: 24px; line-height: 1.15; }
   .cat-size { margin-top: 4px; font-size: 13px; letter-spacing: .08em; color: var(--text-soft); }
-  .cat-price { margin-top: 6px; font-size: 14px; letter-spacing: .04em; color: var(--text); }
   .cat-more { margin-top: 64px; padding-inline: var(--cat-edge); text-align: center; }
   .cat-views { margin-top: 6px; font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--text-soft); }
   @media (max-width: 1000px) { .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
