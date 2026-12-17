@@ -27,7 +27,16 @@ const roomLabel = (r: string) => (r === 'other' ? 'Collection' : `${r[0].toUpper
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const withRoomShot = all.filter((c) => c.hero_is_room);
 const nameOrder = [...new Set(withRoomShot.map((c) => c.name))];
-const heroSlides = await Promise.all([...withRoomShot].sort((x, y) => nameOrder.indexOf(x.name) - nameOrder.indexOf(y.name))
+// Hero order set by the user (17 Dec 2026): Doheny, Calabasas living, Calabasas bedroom, Beechwood, Palisades, Zuma,
+// Silver Lake. Keys `<collection slug>/<room>`; a room not listed follows, in tracker order (by collection, as before).
+const heroOrder = ['doheny/bedroom', 'doheny/living', 'calabasas/living', 'calabasas/bedroom', 'beechwood/bedroom',
+  'beechwood/dining', 'palisades/bedroom', 'zuma/bedroom', 'zuma/living', 'zuma/dining', 'silver-lake/bedroom',
+  'silver-lake/living', 'silver-lake/dining'];
+const heroRank = (c: (typeof all)[number]) => {
+  const i = heroOrder.indexOf(`${slugify(c.name)}/${c.room}`);
+  return i >= 0 ? i : heroOrder.length + nameOrder.indexOf(c.name);
+};
+const heroSlides = await Promise.all([...withRoomShot].sort((x, y) => heroRank(x) - heroRank(y))
   .map(async (c) => ({
     src: versioned(imageUrl(c.hero_image_path)!),
     label: `${c.name} collection, ${c.room} render`,
