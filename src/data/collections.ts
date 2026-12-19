@@ -42,10 +42,10 @@ export const collectionEntries: Entry[] = [
   { slug: 'silver-lake-dining', name: 'Silver Lake', room: 'dining', description: null, published: true, soon: true },
   // Encinal (EN-…): bedroom, living and dining, for the 22 Dec 2026 release (branch encinal, 19 Dec 2026). Last in the
   // list, after Silver Lake. Its photo links are Google Photos albums, so no soon picture is needed. Copy is a draft
-  // written from the renders, for EJO's review. The dining mirror has no STANDARD CODE in the sheet yet, so it is left off.
+  // written from the renders, for EJO's review. The dining mirror is EN-901 in the sheet (19 Dec 2026).
   { slug: 'encinal', name: 'Encinal', room: 'bedroom', description: 'A dark timber bed with softly rounded corners framing a padded headboard, with a night table, six-drawer dresser and tall boy to match.', published: true },
   { slug: 'encinal-living', name: 'Encinal', room: 'living', description: 'A deep upholstered sofa and a rounded arm chair, with a coffee table in the same dark timber as the bedroom.', published: true },
-  { slug: 'encinal-dining', name: 'Encinal', room: 'dining', description: 'A dark timber dining table with upholstered dining chairs and a credenza with the same softly rounded corners.', published: true },
+  { slug: 'encinal-dining', name: 'Encinal', room: 'dining', description: 'A dark timber dining table with upholstered dining chairs, a credenza and a wall mirror with the same softly rounded corners.', published: true },
   { slug: 'brentwood', name: 'Brentwood', room: 'bedroom', description: null, published: false },
 ];
 
