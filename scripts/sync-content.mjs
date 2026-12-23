@@ -21,6 +21,7 @@
 // node scripts/sync-content.mjs --if-missing do nothing when content.json already exists (npm run dev)
 // node scripts/sync-content.mjs --prune      also delete stored pictures no item uses any more
 // SHEET_CSV=<file> reads a saved CSV instead of the live sheet.
+import { execFileSync } from 'node:child_process';
 import { createHash, createHmac } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -293,8 +294,32 @@ async function firstPhoto(albumLink) {
 // ---------- run ----------
 
 const t0 = Date.now();
-const prevManifest = JSON.parse((await store.get('manifest.json'))?.toString('utf8') ?? 'null') ?? { links: {}, assets: {}, items: [] };
-const { items, problems } = sheetItems(parseCsv(await readSheet()));
+// The live site's record is manifest.json; the workspace reads it as "what is on the website". A branch build (preview)
+// keeps its own record, under a name that cannot be guessed (made with the R2 secret), so a collection still in preview
+// never shows in the public manifest.json and never counts as live. Its first run starts from the live record.
+// On a PC the branch comes from git. A branch that cannot be read counts as a preview, so it can never overwrite the live record.
+function currentBranch() {
+  if (process.env.WORKERS_CI) return process.env.WORKERS_CI_BRANCH ?? '';
+  if (process.env.CF_PAGES) return process.env.CF_PAGES_BRANCH ?? '';
+  try {
+    return execFileSync('git', ['symbolic-ref', '--short', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch { return ''; } // no git, or no branch checked out
+}
+const BRANCH = currentBranch();
+const LIVE = BRANCH === 'main';
+if (!LIVE && args.has('--prune')) { console.error('sync-content: --prune only runs for main (a preview would delete pictures the live site uses).'); process.exit(1); }
+const MANIFEST = LIVE ? 'manifest.json' : `previews/${hmac(process.env.R2_SECRET_ACCESS_KEY ?? 'local', `manifest:${BRANCH}`).toString('hex').slice(0, 32)}.json`;
+const readManifest = async (key) => JSON.parse((await store.get(key))?.toString('utf8') ?? 'null');
+const prevManifest = (await readManifest(MANIFEST)) ?? (LIVE ? null : await readManifest('manifest.json')) ?? { links: {}, assets: {}, items: [] };
+// The collection rooms the site shows (published: true in src/data/collections.ts). Rows of any other room are left out
+// before their links are read, so an unreleased collection leaves no item, album link or picture in the record.
+const shownRooms = new Set([...readFileSync(join(process.cwd(), 'src', 'data', 'collections.ts'), 'utf8')
+  .matchAll(/^\s*\{ slug: '[^']+', name: '([^']+)', room: '(\w+)',.*\bpublished: true\b/gm)].map((m) => `${slug(m[1])}/${m[2]}`));
+if (!shownRooms.size) throw new Error('No published collection room found in src/data/collections.ts.');
+const isShown = (it) => shownRooms.has(`${slug(it.collection)}/${it.room}`);
+const { items: sheetRows, problems } = sheetItems(parseCsv(await readSheet()));
+const items = sheetRows.filter(isShown);
+const hiddenRows = sheetRows.filter((it) => !isShown(it));
 
 // Every album the site uses, with the widths it needs
 const uses = new Map(); // link -> Set of widths
@@ -466,9 +491,19 @@ for (const p of prevByCode.values()) report.push(`- ${p.code} ${p.collection} ${
 
 // Pictures no item uses any more
 const used = new Set(Object.values(links).map((x) => x.hash));
+// Pictures only rooms that are not shown use (recorded by runs before 23 Dec 2026, or a room switched off): out of the
+// record, but never deleted by --prune, since a preview may be using them
+for (const it of hiddenRows) {
+  for (const l of [...Object.values(it.links), it.mobile, ...it.finishes.map((f) => f.link), it.handle?.link]) {
+    const h = l && prevManifest.links[l]?.hash;
+    if (h && !used.has(h)) delete assets[h];
+  }
+}
 const unused = Object.keys(assets).filter((h) => !used.has(h));
 
 console.log(`sync-content: ${items.length} items, ${uses.size} albums, storage ${r2 ? `R2 (${store.base})` : 'public/media (local)'}${DRY ? ', dry run' : ''}`);
+console.log(`  record: ${LIVE ? 'live (manifest.json)' : `preview of ${BRANCH || 'an unknown branch'}`}`);
+if (hiddenRows.length) console.log(`  not shown on this branch: ${[...new Set(hiddenRows.map((it) => `${it.collection} ${it.room}`))].join(', ')} (${hiddenRows.length} rows)`);
 for (const line of report) console.log(`  ${line}`);
 if (!report.length) console.log('  no item changed');
 if (changes.downloaded.length) console.log(`  ${changes.downloaded.length} picture(s) new or changed`);
@@ -498,7 +533,7 @@ if (args.has('--prune')) {
 const manifest = { updatedAt: new Date().toISOString(), links: { ...prevManifest.links, ...links }, assets, items: outItems };
 // Links no longer in the sheet are dropped from the record (their pictures stay until --prune)
 for (const l of Object.keys(manifest.links)) if (!uses.has(l)) delete manifest.links[l];
-await store.put('manifest.json', Buffer.from(JSON.stringify(manifest)), 'application/json', 'no-cache');
+await store.put(MANIFEST, Buffer.from(JSON.stringify(manifest)), 'application/json', 'no-cache');
 
 const usedAssets = Object.fromEntries([...used].filter((h) => assets[h]).map((h) => [h, assets[h]]));
 mkdirSync(dirname(OUT), { recursive: true });

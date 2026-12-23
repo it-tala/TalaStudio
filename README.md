@@ -136,6 +136,10 @@ The collection items and their pictures come from the [WEBSITE TRACKER tab](http
 
 The record of the last run, `manifest.json`, sits in the bucket beside the pictures, so every build and every machine shares it.
 
+- **Only shown rooms are recorded.** Rows of a room without `published: true` in `src/data/collections.ts` are left out before their links are read, so an unreleased collection does not appear in the public `manifest.json`.
+- **Only `main` writes `manifest.json`.** Any other branch, on Cloudflare or on a PC, keeps its own record under `previews/` with a name that cannot be guessed. `--prune` runs on `main` only.
+- `npm test` checks both rules without network access.
+
 | Sheet column | On the site |
 |---|---|
 | COLLECTION + the room in ROOM / ITEM | Which collection room the item belongs to (the rooms shown, their order and copy are set in `src/data/collections.ts`) |
