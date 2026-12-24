@@ -10,7 +10,11 @@
 //                                      the item's code, name, size and spec (the last page of the item viewer)
 // Each link is a Google Photos album; its first photo is used. Only watermarked photos belong in those albums.
 //
-// This list only says which collection rooms the site shows, in what order, and their copy. To show a collection
+// A collection released in the workspace (Website › Releases) comes from its feed as a whole instead: its rooms, their
+// copy, items, pictures and videos (content.rooms). Its rooms keep the place they have in this list; a room that is not
+// in the list follows at the end, so a new collection needs no change here.
+//
+// This list only says, for the collections still on the sheet, which collection rooms the site shows, in what order, and their copy. To show a collection
 // room: add an entry below with published: true (its name and room must match the sheet). To hide one: published: false.
 import type { Collection } from '../lib/supabase';
 import { content, type ContentItem } from '../lib/content';
@@ -54,11 +58,19 @@ function itemPictures(it: ContentItem, soon = false): NonNullable<Collection['ga
   if (soon && !p.front && !p.perspective && !p.detail) { p.front = SOON; p.room ??= SOON; }
   // The same photo linked in two columns (e.g. RM 1 LINK and IT P LINK) is shown once, in its first place
   const seen = new Set<string>(p.room ? [p.room] : []);
-  const product = [p.front, p.perspective, p.detail].filter((s): s is string => !!s && !seen.has(s) && !!seen.add(s));
+  const product = [p.front, p.perspective, p.detail, p.back].filter((s): s is string => !!s && !seen.has(s) && !!seen.add(s));
   return [
     ...(p.room ? [{ src: p.room, name: it.name, folder: it.folder, cover: true }] : []),
     ...product.map((src, i) => ({ src, name: it.name, folder: it.folder, front: i === 0 })),
   ];
+}
+
+// The rooms the site shows: the list above, with the released collections' rooms in the place of their own
+function shownEntries(): Entry[] {
+  const feed: Entry[] = (content.rooms ?? []).map((r) => ({ ...r, published: true }));
+  const released = new Set(feed.map((r) => slugify(r.name)));
+  const known = collectionEntries.flatMap((c) => released.has(slugify(c.name)) ? feed.filter((r) => r.slug === c.slug) : c.published ? [c] : []);
+  return [...known, ...feed.filter((r) => !known.includes(r))];
 }
 
 // A published room with no items in the sheet yet (no photo links, e.g. a new collection before its photos) is left out
@@ -66,8 +78,8 @@ function itemPictures(it: ContentItem, soon = false): NonNullable<Collection['ga
 const itemsOf = (c: Entry) => content.items.filter((it) => slugify(it.collection) === slugify(c.name) && it.room === c.room);
 
 export function staticCollections(): Collection[] {
-  return collectionEntries
-    .filter((c) => c.published && itemsOf(c).length > 0)
+  return shownEntries()
+    .filter((c) => itemsOf(c).length > 0)
     .map((c, i) => {
       const items = itemsOf(c);
       const gallery = items.flatMap((it) => itemPictures(it, c.soon));

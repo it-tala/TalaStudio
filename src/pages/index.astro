@@ -50,7 +50,8 @@ const heroSlides = await Promise.all([...withRoomShot].sort((x, y) => heroRank(x
     band: await edgeBackground(imageUrl(c.hero_image_path)!, 16 / 9),
     focus: focusOf(`${slugify(c.name)}/${c.room}`),
     // Motion video played first, then the photo (src/data/hero-motion.mjs, VIDEO MOTION in the tracker)
-    motion: motionOf(`${slugify(c.name)}/${c.room}`),
+    // (a room released in the workspace: the video of its release)
+    motion: content.motion && `${slugify(c.name)}/${c.room}` in content.motion ? content.motion[`${slugify(c.name)}/${c.room}`] : motionOf(`${slugify(c.name)}/${c.room}`),
   })));
 // The first cover, fetched from the head before the page is read: the 9:16 phone picture on an upright screen, else the
 // 16:9 master, as AVIF (a browser without AVIF skips these and takes the <img>'s WebP). The same srcset and sizes as the

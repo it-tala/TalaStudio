@@ -124,6 +124,8 @@ Images load from a public storage bucket named `public-images` (set in `src/lib/
 
 ## Content pipeline (the line sheet is the CMS)
 
+> A collection released in the TalaStudio workspace is read from there instead, once `CMS_URL` is set in the build. See `docs/workspace-feed.md`.
+
 The collection items and their pictures come from the [WEBSITE TRACKER tab](https://docs.google.com/spreadsheets/d/1vvQfDAKrxLSTQlbQf5lxOjKVatwMCAKuMGqARdhVai0/edit?gid=2116328639#gid=2116328639) of the Google Sheet **TS LINE SHEET**. Git keeps only the website: no collection picture and no copy of the sheet's data is committed.
 
 `scripts/sync-content.mjs` runs before every build (`npm run build`), so every commit Cloudflare Pages builds reads the sheet again:
@@ -135,6 +137,10 @@ The collection items and their pictures come from the [WEBSITE TRACKER tab](http
 4. It prints what changed since the last run (`+` new item, `~` changed fields, `-` removed item, `!` broken link or row left off), then writes `src/data/content.json` (not in git), which the pages read.
 
 The record of the last run, `manifest.json`, sits in the bucket beside the pictures, so every build and every machine shares it.
+
+- **Only shown rooms are recorded.** Rows of a room without `published: true` in `src/data/collections.ts` are left out before their links are read, so an unreleased collection does not appear in the public `manifest.json`.
+- **Only `main` writes `manifest.json`.** Any other branch, on Cloudflare or on a PC, keeps its own record under `previews/` with a name that cannot be guessed. `--prune` runs on `main` only.
+- `npm test` checks both rules without network access.
 
 | Sheet column | On the site |
 |---|---|

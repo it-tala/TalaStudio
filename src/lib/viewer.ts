@@ -4,8 +4,9 @@
 // anywhere on the left or right half of the screen (on the picture or the dark space beside it) goes back or forward;
 // the × on the picture's top-right corner (or Esc) closes it; the back arrow beside it also goes to the home page's collection card.
 // A slide's own info and link (the home hero: each room shot names and links its own collection) replace the viewer's
+// spin: a 3D view in place of a picture (src/lib/spin.ts), loaded when the slide is opened
 // html: a page of text in place of a picture (the item's spec page, built by ItemCatalog from the sheet's data)
-export type ViewerSlide = { src: string; alt: string; bg?: string | null; name?: string; info?: string; link?: { href: string; text: string }; html?: string };
+export type ViewerSlide = { src: string; alt: string; bg?: string | null; name?: string; info?: string; link?: { href: string; text: string }; html?: string; spin?: string[] };
 export type ViewerOptions = {
   slides: ViewerSlide[];
   title: string;                           // shown under the picture when a slide has no name of its own
@@ -18,6 +19,7 @@ export type ViewerOptions = {
 
 import { followHint } from './hint';
 import { best } from './picture';
+import { spinView, type Spin } from './spin';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}) => Object.assign(document.createElement(tag), props);
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -25,6 +27,7 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let box: HTMLDialogElement | null = null;
 let current: ViewerOptions | null = null;
 let shown = -1;
+let spins = new Map<number, Spin>(); // the 3D views of the pictures on show, by slide
 
 function build() {
   const d = el('dialog', { className: 'cat-box' });
@@ -45,6 +48,7 @@ function build() {
   d.querySelector('.cat-next')!.addEventListener('click', () => go(at() + 1));
   track.addEventListener('scroll', () => sync(d), { passive: true });
   d.addEventListener('keydown', (e) => {
+    if ((e.target as HTMLElement).matches('.cat-spin input')) return; // the arrows turn the 3D view
     if (e.key === 'ArrowLeft') { e.preventDefault(); go(at() - 1); }
     if (e.key === 'ArrowRight') { e.preventDefault(); go(at() + 1); }
   });
@@ -52,6 +56,7 @@ function build() {
     const t = e.target as HTMLElement;
     if (t.closest('.cat-close')) return d.close();
     if (t.closest('.cat-back')) { d.close(); return toCollections(); }
+    if (t.closest('.cat-spin')) return; // dragged, not clicked: the arrow buttons lead on from a 3D view
     if (!t.closest('.cat-track') && t !== d) return;
     // Invisible buttons: the picture's top band goes back to the collection card, then the left half of the screen
     // goes back a picture, the right half forward
@@ -66,13 +71,15 @@ function build() {
   };
   // The pointer shows which way a click goes (and nothing at either end)
   track.addEventListener('mousemove', (e) => {
-    const top = inTop(e.clientY);
+    const spin = !!(e.target as HTMLElement).closest('.cat-spin');
+    const top = !spin && inTop(e.clientY);
     const back = e.clientX < innerWidth / 2;
     track.classList.toggle('to-back', top);
-    track.classList.toggle('to-prev', !top && back && at() > 0);
-    track.classList.toggle('to-next', !top && !back && at() < track.children.length - 1);
+    track.classList.toggle('to-prev', !spin && !top && back && at() > 0);
+    track.classList.toggle('to-next', !spin && !top && !back && at() < track.children.length - 1);
   });
   followHint(track, (e) => {
+    if ((e.target as HTMLElement).closest('.cat-spin')) return (e.target as HTMLElement).matches('canvas') ? 'Drag to turn' : '';
     if (inTop(e.clientY)) return 'Go back';
     if (e.clientX < innerWidth / 2) return at() > 0 ? 'Previous' : '';
     return at() < track.children.length - 1 ? 'Next' : '';
@@ -105,6 +112,7 @@ function sync(d: HTMLDialogElement) {
   if (i === shown) return;
   shown = i;
   const s = current.slides[i];
+  spins.get(i)?.open();
   d.querySelector('h3')!.textContent = s?.name ?? current.title;
   d.querySelector('.cat-pos')!.textContent = [s?.info ?? current.info, n > 1 ? `${i + 1} / ${n}` : ''].filter(Boolean).join(' · ');
   const own = s?.link ?? current.link;
@@ -127,11 +135,13 @@ export function openViewer(opts: ViewerOptions) {
   const link = d.querySelector<HTMLAnchorElement>('.cat-link')!;
   const go = (d as HTMLDialogElement & { go: (i: number) => void }).go;
 
-  track.replaceChildren(...opts.slides.map((s) => {
+  spins = new Map();
+  track.replaceChildren(...opts.slides.map((s, i) => {
     const slide = el('div', { className: 'cat-slide' });
     // The spec page is a 1:1 page: it gets a square frame, not the 16:9 photo frame
     const square = el('div', { className: s.html || /\/spec[^/]*$/i.test(s.src) ? 'cat-sq cat-spec' : 'cat-sq' });
-    const img = s.html ? el('div', { className: 'spec-wrap', innerHTML: s.html }) : el('img', { src: best(s.src), alt: s.alt });
+    if (s.spin) spins.set(i, spinView(s.spin, opts.title));
+    const img = spins.get(i)?.el ?? (s.html ? el('div', { className: 'spec-wrap', innerHTML: s.html }) : el('img', { src: best(s.src), alt: s.alt }));
     if (s.html) img.setAttribute('aria-label', s.alt);
     // A photo that is not 16:9 leaves black space at its sides or top and bottom (.cat-box .cat-sq)
     square.append(img);
@@ -148,10 +158,11 @@ export function openViewer(opts: ViewerOptions) {
     return slide;
   }));
   thumbs.replaceChildren(...opts.slides.map((s, i) => {
-    const t = el('button', { type: 'button', ariaLabel: `Show ${s.name ?? (s.html ? 'specification' : `picture ${i + 1}`)}` });
+    const t = el('button', { type: 'button', ariaLabel: `Show ${s.name ?? (s.spin ? '3D view' : s.html ? 'specification' : `picture ${i + 1}`)}` });
     // The spec page's thumbnail: its front photo, labelled
     if (s.src) t.append(el('img', { src: best(s.src), alt: '' }));
     if (s.html) { t.classList.add('cat-thumb-spec'); t.append(el('span', { textContent: 'Spec' })); }
+    if (s.spin) { t.classList.add('cat-thumb-spec'); t.append(el('span', { textContent: '3D' })); }
     t.addEventListener('click', () => go(i));
     return t;
   }));

@@ -19,11 +19,16 @@ export type ContentItem = {
   code: string; collection: string; room: 'bedroom' | 'living' | 'dining' | 'other'; category: string; name: string;
   folder: string; description: string | null; specification: string[]; size: [number, number, number] | null;
   finishes: Finish[]; handle: Finish | null;
-  photos: { room: string | null; front: string | null; perspective: string | null; detail: string | null };
+  photos: { room: string | null; front: string | null; perspective: string | null; detail: string | null; back?: string | null };
+  spin?: string[]; // a 3D view: its renders' hashes in turning order, each stored as img/<hash>/480.webp and 1440.webp
 };
+// A collection room released in the workspace, and its hero video (null: none)
+export type FeedRoom = { slug: string; name: string; room: ContentItem['room']; description: string | null };
+export type Motion = { video: string; poster: string | null };
 export type Content = {
   generatedAt: string | null; base: string; assets: Record<string, Asset>;
   items: ContentItem[]; heroes: Record<string, string>; portraits?: Record<string, Portrait>;
+  rooms?: FeedRoom[]; motion?: Record<string, Motion | null>;
 };
 
 const file = join(process.cwd(), 'src', 'data', 'content.json');

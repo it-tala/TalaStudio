@@ -89,7 +89,7 @@ const specData = (it: { name: string; folder: string }) => {
     </div>
     <ul class="cat-grid">
       {items.map((it) => (
-        <li class="cat-item" data-name={namesOf(it)} data-names={JSON.stringify([it.name, ...it.also.map((a) => a.name)])} data-code={codeOf(it) ?? undefined} data-desc={specOf(it)?.description ?? undefined} data-spec={specData(it) || undefined} data-srcs={JSON.stringify(it.srcs)} data-photos={JSON.stringify(it.photos)} data-sets={setsOf(it)}>
+        <li class="cat-item" data-name={namesOf(it)} data-names={JSON.stringify([it.name, ...it.also.map((a) => a.name)])} data-code={codeOf(it) ?? undefined} data-desc={specOf(it)?.description ?? undefined} data-spec={specData(it) || undefined} data-spin={specOf(it)?.spin ? JSON.stringify(specOf(it)!.spin) : undefined} data-srcs={JSON.stringify(it.srcs)} data-photos={JSON.stringify(it.photos)} data-sets={setsOf(it)}>
           <button type="button" class="cat-card" aria-haspopup="dialog" aria-label={`View ${namesOf(it)}`}>
             <span class:list={['frame', 'edge-fill', { 'fill-wide': it.band.wide, 'fill-tall': it.band.tall }]} data-fill={atWidth(it.srcs[0], 480)} style={[it.bg && `background:${it.bg}`, `--fill:${fillOf(it.srcs[0])}`, `--band:${it.band.size}%`, it.fit && `--fs:${it.fit.scale};--fx:${it.fit.shift}`].filter(Boolean).join(';')}>
               <Picture src={it.srcs[0]} sizes="(max-width: 600px) 100vw, (max-width: 1000px) 50vw, 25vw" alt={`${collection.name} ${namesOf(it)}`} loading="lazy" style={it.fit ? `scale:${it.fit.scale};translate:${it.fit.shift}% ${it.fit.shiftY}%` : undefined} />
@@ -154,6 +154,7 @@ const specData = (it: { name: string; folder: string }) => {
       const name = li.dataset.name ?? '';
       const f = finish(li);
       const spec = li.dataset.spec ? specPage(JSON.parse(li.dataset.spec), f.srcs) : null;
+      const spin: string[] | null = li.dataset.spin ? JSON.parse(li.dataset.spin) : null;
       openViewer({
         title: name,
         info: f.soon ? '' : f.labels.join(' · '),
@@ -161,6 +162,8 @@ const specData = (it: { name: string; folder: string }) => {
         opener: b,
         slides: [
           ...f.srcs.map((src, i) => ({ src, bg: bgs[src], alt: `${sec.dataset.collection} ${name}, view ${i + 1} of ${f.srcs.length}` })),
+          // The 3D view sits in the row with the photos, its middle render as the thumbnail
+          ...(spin ? [{ src: `${spin[Math.floor(spin.length / 2)]}480.webp`, spin, alt: `${sec.dataset.collection} ${name}, 3D view`, info: '3D view' }] : []),
           ...(spec ? [{ src: f.srcs[0], html: spec, alt: `${sec.dataset.collection} ${name}, specification`, info: 'Specification' }] : []),
         ],
       });
