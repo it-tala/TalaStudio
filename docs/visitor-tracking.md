@@ -3,6 +3,7 @@
 The website logs every visit: pages viewed and for how long, the collection rooms looked at on the home page, the site
 the visitor came from, IP address, country and device. People who arrive from an outreach email link (`?r=<code>`) are
 linked to their contact record; everyone else is anonymous. Browsers that send Global Privacy Control are not tracked.
+Only visits on talastudio.net and www.talastudio.net count: preview sites, branch builds and local servers are left out.
 
 - **Dashboard and link generator:** `https://talastudio.net/tracker` (staff login, not linked anywhere, not in Google).
 - **Data:** Supabase project **Talastudio** (`sobinutyzhldustwwmmw`), schema **`talastudio_visitor_tracker`**.

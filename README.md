@@ -124,6 +124,8 @@ Images load from a public storage bucket named `public-images` (set in `src/lib/
 
 ## Content pipeline (the line sheet is the CMS)
 
+> A collection released in the TalaStudio workspace is read from there instead, once `CMS_URL` is set in the build. See `docs/workspace-feed.md`.
+
 The collection items and their pictures come from the [WEBSITE TRACKER tab](https://docs.google.com/spreadsheets/d/1vvQfDAKrxLSTQlbQf5lxOjKVatwMCAKuMGqARdhVai0/edit?gid=2116328639#gid=2116328639) of the Google Sheet **TS LINE SHEET**. Git keeps only the website: no collection picture and no copy of the sheet's data is committed.
 
 `scripts/sync-content.mjs` runs before every build (`npm run build`), so every commit Cloudflare Pages builds reads the sheet again:

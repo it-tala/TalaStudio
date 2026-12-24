@@ -9,7 +9,7 @@ const inch = (n: number) => (n / 25.4).toFixed(1).replace(/\.0$/, '');
 
 export type ItemSpec = {
   code: string | null; finish: string | null; size: string | null; sizeIn: string | null; category: string;
-  description: string | null; specification: string[]; finishes: Finish[]; handle: Finish | null;
+  description: string | null; specification: string[]; finishes: Finish[]; handle: Finish | null; spin: string[] | null;
 };
 
 export function itemSpec(collection: string, room: string, item: string, folder?: string): ItemSpec | null {
@@ -22,6 +22,7 @@ export function itemSpec(collection: string, room: string, item: string, folder?
     size: hit.size ? `W ${w} × D ${d} × H ${h} mm` : null,
     sizeIn: hit.size ? `W ${inch(w)} × D ${inch(d)} × H ${inch(h)} in` : null,
     description: hit.description, specification: hit.specification, finishes: hit.finishes, handle: hit.handle,
+    spin: hit.spin?.map((h) => `${content.base}/img/${h}/`) ?? null,
   };
 }
 

@@ -3,6 +3,7 @@
 // from an outreach email link (?r=<contacts.track_code>) are linked to that contact; everyone else is anonymous.
 // A post or channel link (?s=<sources.code>, e.g. Evin's LinkedIn post) counts for every page of that visit only.
 // Supabase adds IP, country and browser from the request. Data: schema talastudio_visitor_tracker (Talastudio project).
+// Only the live address counts: a preview, a branch build or a local copy is opened by the team, not by visitors.
 // Off without PUBLIC_TRACKER_URL / PUBLIC_TRACKER_KEY, and when the browser sends Global Privacy Control.
 // A click on a catalog download link (data-catalog) is logged as a visit to the PDF.
 // Dashboard: /tracker. Guide: docs/visitor-tracking.md
@@ -32,7 +33,8 @@
   }
 
   const gpc = (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl;
-  if (url && key && !gpc) {
+  const live = ['talastudio.net', 'www.talastudio.net'].includes(location.hostname);
+  if (url && key && live && !gpc) {
     // visitor = this browser (counts unique visitors), session = this tab session (counts visits)
     let visitor = store(localStorage, 'tala_v');
     if (!visitor) visitor = store(localStorage, 'tala_v', crypto.randomUUID());

@@ -24,7 +24,7 @@
 import { srcsetOf, HERO_SIZES } from '../lib/content';
 interface Props {
   slides: { src: string; label: string; name: string; href: string; room: string; text: string; edge?: string | null; band?: string | null;
-    focus?: { portrait?: number }; motion?: { video: string; poster: string } | null }[];
+    focus?: { portrait?: number }; motion?: { video: string; poster: string | null } | null }[];
 }
 const { slides } = Astro.props;
 // The first cover's sources are live; the others wait in data-srcset until the script loads them
@@ -68,7 +68,7 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
       {pic(true)}
       {s.motion && (
         <video class="motion" muted playsinline disablepictureinpicture preload="none" aria-hidden="true" tabindex="-1"
-          data-src={s.motion.video} {...(i === 0 ? { poster: s.motion.poster } : { 'data-poster': s.motion.poster })}></video>
+          data-src={s.motion.video} {...(!s.motion.poster ? {} : i === 0 ? { poster: s.motion.poster } : { 'data-poster': s.motion.poster })}></video>
       )}
     </a>
   );

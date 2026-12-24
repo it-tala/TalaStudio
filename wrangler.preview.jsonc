@@ -1,0 +1,21 @@
+// The closed preview site, a Worker of its own (talastudio-preview), so it can never replace the live one.
+// Build command: npm run build:preview. Deploy command: npx wrangler deploy -c wrangler.preview.jsonc
+{
+  "name": "talastudio-preview",
+  "compatibility_date": "2026-11-01",
+  "main": "preview/worker.mjs",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // The Worker checks the login before any page or file is sent
+    "run_worker_first": true
+  },
+  "r2_buckets": [{ "binding": "PICTURES", "bucket_name": "talastudio-media" }],
+  // Only the address behind Cloudflare Access: no workers.dev or version addresses
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "preview.talastudio.net", "custom_domain": true }],
+  // ACCESS_TEAM_DOMAIN and ACCESS_AUD are entered in the dashboard and kept on deploy
+  "keep_vars": true
+}

@@ -8,8 +8,9 @@
     "predev": "node scripts/sync-content.mjs --if-missing",
     "dev": "astro dev",
     "build": "node scripts/sync-content.mjs && astro build",
+    "build:preview": "CMS_STAGE=preview node scripts/sync-content.mjs && PUBLIC_NOINDEX=true PUBLIC_PREVIEW=true astro build",
     "preview": "astro preview",
-    "test": "node --test \"scripts/*.test.mjs\""
+    "test": "node --test \"scripts/*.test.mjs\" \"preview/*.test.mjs\""
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.2.0",

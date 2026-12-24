@@ -8,7 +8,9 @@
 //      analysed (edge colours, card fit) and uploaded under a name made from its content (img/<hash>/<width>.avif|.webp).
 //      A landing page hero (LP 1) also gets a 9:16 phone picture cut from it (img/<hash>/p<x>-<width>.*), unless the
 //      sheet has the team's own phone picture for it (LP 1 MOBILE LINK, when that column exists).
-//   4. Reports what changed since the last run (items, text, pictures, broken links) and writes content.json.
+//   4. Collections released in the workspace come from its feed instead of the sheet (scripts/cms-feed.mjs, off without
+//      CMS_URL): rooms, items, texts and uploaded pictures, 3D views (31 renders per item) and hero videos.
+//   5. Reports what changed since the last run (items, text, pictures, broken links) and writes content.json.
 //
 // Storage: Cloudflare R2 when R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET and ASSET_BASE_URL
 // (the bucket's public address, e.g. https://media.talastudio.net) are set; else public/media for a local preview.
@@ -28,6 +30,7 @@ import { dirname, join } from 'node:path';
 import sharp from 'sharp';
 import { edgeOf, fitOf } from '../src/lib/edge-core.mjs';
 import { focusOf } from '../src/data/hero-focus.mjs';
+import { STAGE, cmsHeaders, feedLink, fileUrl, readFeed } from './cms-feed.mjs';
 
 // R2 keys from .env when run on a PC (Cloudflare Pages passes its own variables)
 if (existsSync('.env') && typeof process.loadEnvFile === 'function') process.loadEnvFile('.env');
@@ -56,7 +59,10 @@ const FORMATS = ['avif', 'webp'];
 const AVIF_HERO = { quality: 80, effort: 6, chromaSubsampling: '4:4:4', bitdepth: 8 };
 const AVIF_PHOTO = { quality: 68, effort: 6, chromaSubsampling: '4:4:4', bitdepth: 8 };
 const WEBP = { quality: 90, smartSubsample: true, effort: 5 };
-const TYPE = { avif: 'image/avif', webp: 'image/webp' };
+const TYPE = { avif: 'image/avif', webp: 'image/webp', mp4: 'video/mp4' };
+// A 3D view: every render at two widths, WebP only, since 31 of them turn as one picture. The workspace converts uploads the
+// same way (app/src/sync/pictures.ts in talastudio-supabase): change encoding, widths and quality in both places together.
+const SPIN = { encoding: 'spin-v1', widths: [480, 1440], frames: 31 };
 
 if (args.has('--if-missing') && existsSync(OUT)) process.exit(0);
 
@@ -136,10 +142,10 @@ async function fetchRetry(url, opts = {}, tries = 3) {
 
 // A whole file (an original photo, often 10–20 MB): the download and the reading of its body are tried again together,
 // with more time, since the machine is busy encoding meanwhile (one slow download ended a whole run, 13 Nov 2026)
-async function download(url, tries = 4) {
+async function download(url, tries = 4, headers = {}) {
   for (let i = 1; ; i++) {
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(180_000), headers: { 'user-agent': 'Mozilla/5.0 (TalaStudio content sync)' } });
+      const r = await fetch(url, { signal: AbortSignal.timeout(180_000), headers: { 'user-agent': 'Mozilla/5.0 (TalaStudio content sync)', ...headers } });
       if (!r.ok) { if (r.status >= 500 && i < tries) throw new Error(`HTTP ${r.status}`); return { status: r.status }; }
       return { status: r.status, body: Buffer.from(await r.arrayBuffer()) };
     } catch (e) {
@@ -260,6 +266,35 @@ function sheetItems(rows) {
   return { items: unique, problems };
 }
 
+// The rooms and items of the released collections, in the same form as the sheet's
+function feedContent(feed) {
+  const rooms = feed.rooms.map((r) => ({
+    slug: r.anchor, name: r.collection, room: r.room, description: r.description ?? null, focus: typeof r.focus === 'number' ? r.focus : null,
+    hero: feedLink(r.hero), mobile: feedLink(r.mobile), video: feedLink(r.video),
+  }));
+  for (const r of rooms) if (!/^[a-z0-9-]+$/.test(r.slug ?? '') || !r.name) throw new Error(`workspace feed: a room without a name or address (${r.name ?? '?'} ${r.room})`);
+  const names = new Set();
+  const finish = (f) => (f?.name ? { name: f.name, link: feedLink(f.link) } : null);
+  const items = feed.items.map((i) => {
+    let folder = `${slug(i.collection)}/${i.room}/${slug(i.name)}`;
+    if (names.has(folder)) folder += `-${slug(i.code)}`;
+    names.add(folder);
+    const l = i.links ?? {};
+    return {
+      code: i.code, collection: i.collection, room: i.room, name: i.name, folder,
+      category: fix(i.category).split(' - ').map((p) => title(p.replace(/^(LIVING|DINING)\s*ROOM$/, '$1'))).join(' – '),
+      description: i.description || null, specification: i.specification ?? [],
+      size: Array.isArray(i.size) && i.size.length === 3 ? i.size.map(Math.round) : null,
+      finishes: (i.finishes ?? []).map(finish).filter(Boolean), handle: finish(i.handle),
+      links: { hero: null, room: feedLink(l.room), front: feedLink(l.front), perspective: feedLink(l.perspective), detail: feedLink(l.detail), back: feedLink(l.back) },
+      mobile: null, spin: (i.spin ?? []).map(feedLink),
+    };
+  });
+  // A release holds only rooms and items that are shown; an item without its room would have nowhere to go
+  const has = new Set(rooms.map((r) => `${r.name}/${r.room}`));
+  return { rooms, items: items.filter((i) => has.has(`${i.collection}/${i.room}`)) };
+}
+
 // The widths to store for a picture W pixels wide: those below W, and W itself in place of any wider one (never enlarged)
 const wanted = (widths, W) => [...new Set(widths.map((w) => Math.min(w, W)))].sort((a, b) => a - b);
 
@@ -281,6 +316,7 @@ async function drivePhoto(id) {
 
 // The first photo of a shared album: its id, a download address and its size
 async function firstPhoto(albumLink) {
+  if (albumLink.startsWith('cms:')) return { id: albumLink, dl: fileUrl(albumLink), headers: cmsHeaders() };
   const drive = driveId(albumLink);
   if (drive) return drivePhoto(drive);
   const r = await fetchRetry(albumLink, { redirect: 'follow' });
@@ -306,9 +342,9 @@ function currentBranch() {
   } catch { return ''; } // no git, or no branch checked out
 }
 const BRANCH = currentBranch();
-const LIVE = BRANCH === 'main';
+const LIVE = BRANCH === 'main' && STAGE === 'live';
 if (!LIVE && args.has('--prune')) { console.error('sync-content: --prune only runs for main (a preview would delete pictures the live site uses).'); process.exit(1); }
-const MANIFEST = LIVE ? 'manifest.json' : `previews/${hmac(process.env.R2_SECRET_ACCESS_KEY ?? 'local', `manifest:${BRANCH}`).toString('hex').slice(0, 32)}.json`;
+const MANIFEST = LIVE ? 'manifest.json' : `previews/${hmac(process.env.R2_SECRET_ACCESS_KEY ?? 'local', `manifest:${STAGE === 'preview' ? 'the preview site' : BRANCH}`).toString('hex').slice(0, 32)}.json`;
 const readManifest = async (key) => JSON.parse((await store.get(key))?.toString('utf8') ?? 'null');
 const prevManifest = (await readManifest(MANIFEST)) ?? (LIVE ? null : await readManifest('manifest.json')) ?? { links: {}, assets: {}, items: [] };
 // The collection rooms the site shows (published: true in src/data/collections.ts). Rows of any other room are left out
@@ -317,13 +353,23 @@ const shownRooms = new Set([...readFileSync(join(process.cwd(), 'src', 'data', '
   .matchAll(/^\s*\{ slug: '[^']+', name: '([^']+)', room: '(\w+)',.*\bpublished: true\b/gm)].map((m) => `${slug(m[1])}/${m[2]}`));
 if (!shownRooms.size) throw new Error('No published collection room found in src/data/collections.ts.');
 const isShown = (it) => shownRooms.has(`${slug(it.collection)}/${it.room}`);
-const { items: sheetRows, problems } = sheetItems(parseCsv(await readSheet()));
-const items = sheetRows.filter(isShown);
+// The workspace feed: a released collection replaces all of its rows in the sheet
+const feed = await readFeed(fetchRetry).catch((e) => { console.error(`sync-content: ${e.message}. Nothing was changed.`); process.exit(1); });
+const cms = feed ? feedContent(feed) : { rooms: [], items: [] };
+const released = new Set(cms.rooms.map((r) => slug(r.name)));
+const { items: allRows, problems } = sheetItems(parseCsv(await readSheet()));
+const sheetRows = allRows.filter((it) => !released.has(slug(it.collection)));
+const items = [...sheetRows.filter(isShown), ...cms.items];
 const hiddenRows = sheetRows.filter((it) => !isShown(it));
+// A live build that would drop most of the website is a fault in a source, not a decision
+if (LIVE && items.length < (prevManifest.items ?? []).length / 2 && !process.env.ALLOW_FEWER_ITEMS) {
+  console.error(`sync-content: only ${items.length} items, the website has ${prevManifest.items.length}. Nothing was changed. If this is right, build once with ALLOW_FEWER_ITEMS=1.`);
+  process.exit(1);
+}
 
 // Every album the site uses, with the widths it needs
 const uses = new Map(); // link -> Set of widths
-const need = (l, widths) => { if (!l) return; const s = uses.get(l) ?? new Set(); widths.forEach((w) => s.add(w)); uses.set(l, s); };
+const need = (l, widths) => { if (!l || l.startsWith('/') || l.startsWith('r2:')) return; const s = uses.get(l) ?? new Set(); widths.forEach((w) => s.add(w)); uses.set(l, s); };
 // The landing page heroes: link -> its collection room (the first LP 1 LINK of each room, as `heroes` below), and the
 // team's phone picture for it, if any. Hero and phone pictures are stored at the higher AVIF quality.
 const heroRoom = new Map();
@@ -340,11 +386,22 @@ for (const it of items) {
     if (it.mobile) { heroMobile.set(it.links.hero, it.mobile); need(it.mobile, PORTRAIT_WIDTHS); heroQuality.add(it.mobile); }
   }
 }
+const roomFocus = new Map(); // where the workspace puts the middle of the phone picture
+for (const r of cms.rooms) {
+  const k = `${slug(r.name)}/${r.room}`;
+  if (r.focus !== null) roomFocus.set(k, r.focus);
+  if (!r.hero) continue;
+  need(r.hero, HERO_WIDTHS);
+  heroRoom.set(r.hero, k);
+  heroQuality.add(r.hero);
+  if (r.mobile) { heroMobile.set(r.hero, r.mobile); need(r.mobile, PORTRAIT_WIDTHS); heroQuality.add(r.mobile); }
+}
+const portraitOf = (key) => roomFocus.get(key) ?? focusOf(key).portrait;
 
 // The middle of the 9:16 phone picture, in % of the master's width: set in hero-focus.mjs, else where sharp's attention
 // crop puts it (worked out on a small copy)
 async function portraitX(original, meta, key) {
-  const set = focusOf(key).portrait;
+  const set = portraitOf(key);
   if (typeof set === 'number') return { x: set, auto: false };
   const h = 450;
   const scaled = await sharp(original).rotate().resize({ height: h }).toBuffer();
@@ -374,12 +431,14 @@ async function encodeAll(img, keyOf, w, hero) {
   }
 }
 
+// What earlier runs know about a link: used by the last run, or by an earlier release that can be put back
+const lastOf = (l) => prevManifest.links[l] ?? prevManifest.kept?.[l];
 const links = {};          // link -> { id, hash } for this run
 const assets = { ...prevManifest.assets };
 const changes = { downloaded: [], broken: [], kept: [] };
 
 await pool([...uses.keys()], 6, async (l) => {
-  const before = prevManifest.links[l];
+  const before = lastOf(l);
   let photo;
   try { photo = await firstPhoto(l); } catch (e) {
     // Broken or empty album: the picture it had stays
@@ -390,7 +449,7 @@ await pool([...uses.keys()], 6, async (l) => {
   const widths = [...uses.get(l)].sort((a, b) => a - b);
   // A hero without the team's phone picture gets one cut from it: is the stored cut the one wanted now?
   const cutKey = heroRoom.has(l) && !heroMobile.has(l) ? heroRoom.get(l) : null;
-  const setX = cutKey ? focusOf(cutKey).portrait : undefined;
+  const setX = cutKey ? portraitOf(cutKey) : undefined;
   const cutOk = (a) => !cutKey || !!a?.portrait && (typeof setX === 'number' ? a.portrait.x === setX && !a.portrait.auto : a.portrait.auto);
   // Same photo as last time, stored in the current encoding at every width it needs now: nothing to download
   const old = before && before.id === photo.id && assets[before.hash]?.enc === ENCODING && assets[before.hash];
@@ -406,8 +465,8 @@ await pool([...uses.keys()], 6, async (l) => {
 });
 
 async function convert(l, photo, widths, cutKey, cutOk) {
-  const before = prevManifest.links[l];
-  const r = await download(photo.dl ?? `${photo.url}=d`); // a Drive file, or the album photo at its original size
+  const before = lastOf(l);
+  const r = await download(photo.dl ?? `${photo.url}=d`, 4, photo.headers); // a Drive file, or the album photo at its original size
   if (!r.body) { changes.broken.push(`${l} (download HTTP ${r.status})`); if (before) links[l] = before; return; }
   const original = r.body;
   const hash = createHash('sha256').update(original).update(ENCODING).digest('hex').slice(0, 16);
@@ -438,6 +497,67 @@ async function convert(l, photo, widths, cutKey, cutOk) {
   changes.downloaded.push(`${l} -> ${hash} (${meta.width}x${meta.height} ${meta.format}${todo.length ? `, ${todo.length} width(s) in ${FORMATS.join(' + ')}` : ''}${cutKey ? `, phone cut ${cutKey} at x ${portrait.x}%${portrait.auto ? ' (auto)' : ''}` : ''})`);
 }
 
+// Pictures the feed names by their place in the bucket: the copies there are used as they are, never converted again
+for (const l of [...cms.items.flatMap((it) => [...Object.values(it.links), ...it.finishes.map((f) => f.link), it.handle?.link]), ...cms.rooms.flatMap((r) => [r.hero, r.mobile])]) {
+  if (!l?.startsWith('r2:') || links[l]) continue;
+  const hash = l.slice(3);
+  if (assets[hash]) links[l] = { id: l, hash };
+  else changes.broken.push(`${l} (not in the record of the bucket)`);
+}
+
+// ---------- 3D views and hero videos of released collections ----------
+
+// The workspace has converted most renders already; a render is downloaded once to learn its name (made from its content),
+// and only converted when its files are not there. The record keeps the names, so the next run downloads nothing.
+// A set is shown whole or not at all. Sets that do not fit in the time of this build wait for the next one.
+const frames = { ...prevManifest.frames }; // frame:<id> -> hash
+const spinOf = new Map();                  // item code -> hashes, in turning order
+const spinEnd = Date.now() + Number(process.env.SPIN_MINUTES ?? 8) * 60_000;
+async function frameHash(l) {
+  if (frames[l]) return frames[l];
+  const r = await download(fileUrl(l), 4, cmsHeaders());
+  if (!r.body) throw new Error(`download HTTP ${r.status}`);
+  const hash = createHash('sha256').update(r.body).update(SPIN.encoding).digest('hex').slice(0, 16);
+  const { width, height, orientation = 1 } = await sharp(r.body).metadata();
+  if (wanted(SPIN.widths, orientation >= 5 ? height : width).length !== SPIN.widths.length) throw new Error(`a render is narrower than ${SPIN.widths.at(-1)} px`);
+  for (const w of SPIN.widths) {
+    const key = `img/${hash}/${w}.webp`;
+    if (DRY || await store.has(key)) continue;
+    const buf = await sharp(r.body).rotate().resize({ width: w, withoutEnlargement: true }).withIccProfile('srgb').webp(WEBP).toBuffer();
+    await store.put(key, buf, TYPE.webp, IMMUTABLE);
+    sizes.push([key, buf.length]);
+  }
+  return (frames[l] = hash);
+}
+for (const it of cms.items) {
+  if (!it.spin.length) continue;
+  if (it.spin.length !== SPIN.frames || it.spin.some((l) => !l?.startsWith('frame:'))) { problems.push(`${it.code}: its 3D view does not have ${SPIN.frames} renders, left off`); continue; }
+  if (it.spin.some((l) => !frames[l]) && Date.now() > spinEnd) { problems.push(`${it.code}: its 3D view waits for the next build (time)`); continue; }
+  try { spinOf.set(it.code, await pool(it.spin, 6, frameHash)); } catch (e) { problems.push(`${it.code}: 3D view left off (${e.message})`); }
+}
+
+// A hero video goes to the bucket as it is. One that is part of this site (/motion/…) is used from there, with its poster.
+const videos = { ...prevManifest.videos }; // cms:<id> -> hash
+const motion = {};                         // collection room -> { video, poster }
+for (const r of cms.rooms) {
+  const k = `${slug(r.name)}/${r.room}`;
+  motion[k] = null; // a released room shows the video of its release, or none
+  if (!r.video) continue;
+  if (r.video.startsWith('/motion/')) { motion[k] = { video: r.video, poster: r.video.replace(/\.mp4$/, '.jpg') }; continue; }
+  try {
+    if (!r.video.startsWith('cms:')) throw new Error('not a file of the workspace');
+    if (!videos[r.video]) {
+      const f = await download(fileUrl(r.video), 4, cmsHeaders());
+      if (!f.body) throw new Error(`download HTTP ${f.status}`);
+      if (f.body.toString('latin1', 4, 8) !== 'ftyp') throw new Error('not an MP4');
+      const hash = createHash('sha256').update(f.body).digest('hex').slice(0, 16);
+      if (!DRY && !await store.has(`video/${hash}.mp4`)) await store.put(`video/${hash}.mp4`, f.body, TYPE.mp4, IMMUTABLE);
+      videos[r.video] = hash;
+    }
+    motion[k] = { video: `${store.base}/video/${videos[r.video]}.mp4`, poster: null };
+  } catch (e) { changes.broken.push(`${k} hero video (${e.message})`); }
+}
+
 // The address a page uses for a picture: its display width, or its widest when smaller
 const srcOf = (l) => {
   const h = l && links[l]?.hash;
@@ -447,6 +567,7 @@ const srcOf = (l) => {
   return `${store.base}/img/${h}/${w}.webp`;
 };
 const swatchOf = (l) => {
+  if (l?.startsWith('/')) return l; // a swatch of this site
   const h = l && links[l]?.hash;
   const a = h && assets[h];
   return a ? `${store.base}/img/${h}/${a.widths.find((x) => x >= 480) ?? a.widths[a.widths.length - 1]}.webp` : null;
@@ -457,19 +578,20 @@ const outItems = items.map((it) => ({
   description: it.description, specification: it.specification, size: it.size,
   finishes: it.finishes.map((f) => ({ name: f.name, swatch: swatchOf(f.link) })),
   handle: it.handle ? { name: it.handle.name, swatch: swatchOf(it.handle.link) } : null,
-  photos: { room: srcOf(it.links.room), front: srcOf(it.links.front), perspective: srcOf(it.links.perspective), detail: srcOf(it.links.detail) },
+  photos: { room: srcOf(it.links.room), front: srcOf(it.links.front), perspective: srcOf(it.links.perspective), detail: srcOf(it.links.detail), ...(it.links.back && { back: srcOf(it.links.back) }) },
+  ...(spinOf.has(it.code) && { spin: spinOf.get(it.code) }),
 }));
 // A collection room's hero: the first LP 1 LINK among its rows (the bed for a bedroom, the sofa for a living room)
 const heroes = {};
 // Each hero's phone picture, by the hero's hash: where its files are (base + width + .avif|.webp) and their widths.
 // The team's own (LP 1 MOBILE LINK) when the sheet has one, else the cut made above.
 const portraits = {};
-for (const it of items) {
-  const k = `${slug(it.collection)}/${it.room}`;
-  if (!heroes[k] && srcOf(it.links.hero)) {
-    heroes[k] = srcOf(it.links.hero);
-    const h = links[it.links.hero].hash;
-    const mh = it.mobile && links[it.mobile]?.hash;
+for (const { k, hero, mobile } of [...cms.rooms.map((r) => ({ k: `${slug(r.name)}/${r.room}`, hero: r.hero, mobile: r.mobile })),
+  ...items.map((it) => ({ k: `${slug(it.collection)}/${it.room}`, hero: it.links.hero, mobile: it.mobile }))]) {
+  if (!heroes[k] && srcOf(hero)) {
+    heroes[k] = srcOf(hero);
+    const h = links[hero].hash;
+    const mh = mobile && links[mobile]?.hash;
     if (mh && assets[mh]) portraits[h] = { base: `img/${mh}/`, widths: assets[mh].widths, team: true };
     else if (assets[h]?.portrait) portraits[h] = { base: `img/${h}/p${assets[h].portrait.x}-`, widths: assets[h].portrait.widths };
   }
@@ -482,7 +604,7 @@ const report = [];
 for (const it of outItems) {
   const p = prevByCode.get(it.code);
   if (!p) { report.push(`+ ${it.code} ${it.collection} ${it.name}`); continue; }
-  const diff = ['name', 'room', 'description', 'specification', 'size', 'finishes', 'handle', 'photos']
+  const diff = ['name', 'room', 'description', 'specification', 'size', 'finishes', 'handle', 'photos', 'spin']
     .filter((k) => JSON.stringify(p[k]) !== JSON.stringify(it[k]));
   if (diff.length) report.push(`~ ${it.code} ${it.collection} ${it.name}: ${diff.join(', ')}`);
   prevByCode.delete(it.code);
@@ -499,10 +621,16 @@ for (const it of hiddenRows) {
     if (h && !used.has(h)) delete assets[h];
   }
 }
-const unused = Object.keys(assets).filter((h) => !used.has(h));
+// Pictures of the last releases stay too (feed.keep), so an earlier release can be put back without converting again
+const kept = Object.fromEntries((feed?.keep ?? []).map(feedLink).filter((l) => l && !links[l] && lastOf(l)).map((l) => [l, lastOf(l)]));
+const feedFiles = new Set([...(feed?.keep ?? []).map(feedLink), ...cms.items.flatMap((it) => it.spin), ...cms.rooms.map((r) => r.video)]);
+const stillKnown = (o) => Object.fromEntries(Object.entries(o).filter(([l]) => feedFiles.has(l)));
+const keptHashes = new Set(Object.values(kept).map((x) => x.hash));
+const unused = Object.keys(assets).filter((h) => !used.has(h) && !keptHashes.has(h));
 
 console.log(`sync-content: ${items.length} items, ${uses.size} albums, storage ${r2 ? `R2 (${store.base})` : 'public/media (local)'}${DRY ? ', dry run' : ''}`);
-console.log(`  record: ${LIVE ? 'live (manifest.json)' : `preview of ${BRANCH || 'an unknown branch'}`}`);
+console.log(`  record: ${LIVE ? 'live (manifest.json)' : `preview of ${STAGE === 'preview' ? 'the workspace' : BRANCH || 'an unknown branch'}`}`);
+if (feed) console.log(`  from the workspace: ${released.size ? `${[...new Set(cms.rooms.map((r) => r.name))].join(', ')} (${cms.items.length} items, ${spinOf.size} 3D views)` : 'nothing released yet'}`);
 if (hiddenRows.length) console.log(`  not shown on this branch: ${[...new Set(hiddenRows.map((it) => `${it.collection} ${it.room}`))].join(', ')} (${hiddenRows.length} rows)`);
 for (const line of report) console.log(`  ${line}`);
 if (!report.length) console.log('  no item changed');
@@ -530,12 +658,28 @@ if (args.has('--prune')) {
   }
 }
 
-const manifest = { updatedAt: new Date().toISOString(), links: { ...prevManifest.links, ...links }, assets, items: outItems };
-// Links no longer in the sheet are dropped from the record (their pictures stay until --prune)
-for (const l of Object.keys(manifest.links)) if (!uses.has(l)) delete manifest.links[l];
+const manifest = { updatedAt: new Date().toISOString(), links: { ...prevManifest.links, ...links }, assets, items: outItems,
+  ...(feed && { kept, frames: stillKnown(frames), videos: stillKnown(videos) }) };
+// Links nothing uses any more are dropped from the record (their pictures stay until --prune)
+for (const l of Object.keys(manifest.links)) if (!uses.has(l) && !links[l]) delete manifest.links[l];
 await store.put(MANIFEST, Buffer.from(JSON.stringify(manifest)), 'application/json', 'no-cache');
 
 const usedAssets = Object.fromEntries([...used].filter((h) => assets[h]).map((h) => [h, assets[h]]));
 mkdirSync(dirname(OUT), { recursive: true });
-writeFileSync(OUT, JSON.stringify({ generatedAt: manifest.updatedAt, base: store.base, assets: usedAssets, items: outItems, heroes, portraits, report, problems }, null, 1));
+const rooms = cms.rooms.map(({ slug: s, name, room, description }) => ({ slug: s, name, room, description }));
+let page = JSON.stringify({ generatedAt: manifest.updatedAt, base: store.base, assets: usedAssets, items: outItems, heroes, portraits, rooms, motion, report, problems }, null, 1);
+// The preview site: the bucket is public, and the address of an unreleased picture is all that keeps it private. So its pages
+// carry stand-in names, and the preview's own Worker (preview/worker.mjs), behind the login, knows the file behind each.
+if (STAGE === 'preview') {
+  const names = {};
+  const secret = process.env.R2_SECRET_ACCESS_KEY ?? 'local';
+  for (const h of new Set([...Object.keys(usedAssets), ...Object.values(portraits).map((p) => p.base.slice(4, 20)), ...[...spinOf.values()].flat(), ...Object.values(stillKnown(videos))])) {
+    const other = hmac(secret, `preview:${h}`).toString('hex').slice(0, 16);
+    names[other] = h;
+    page = page.replaceAll(h, other);
+  }
+  page = page.replaceAll(`${store.base}/`, '/m/').replace(`"base": ${JSON.stringify(store.base)}`, '"base": "/m"');
+  writeFileSync(join(process.cwd(), 'preview', 'names.json'), JSON.stringify(names));
+}
+writeFileSync(OUT, page);
 console.log(`sync-content: content.json written in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
