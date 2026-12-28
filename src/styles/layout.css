@@ -7,8 +7,8 @@
    "cover" of that afternoon cut 20–30% off the top and bottom in a real browser window, which is much wider than 16:9
    once the tabs, address bar and header are taken off). The space beside (or above and below) the picture shows a
    blurred, enlarged copy of the same picture (.fill, the same file, so nothing more is downloaded), so the room seems
-   to run on to the screen's edges. An upright screen shows the 9:16 phone picture filling it (HeroSlideshow.astro;
-   where it is cut: src/data/hero-focus.mjs); a cover without one keeps its focus point in view (--px). */
+   to run on to the screen's edges. An upright screen shows the room's own phone picture when the team uploaded one
+   (HeroSlideshow.astro). No picture is ever cut for it. */
 /* The hero is as tall as the picture needs, never taller than the screen under the header (--hh). The picture is shown whole
    in a box --pw wide, centred; a wide, short window leaves the blurred copy at the sides. Copy and controls stay inside
    that box (--edge is the gap each side), so nothing straddles the seam. Upright screens: see the portrait block below. */
@@ -20,10 +20,6 @@
 .hero-full .slide { overflow: hidden; background: var(--band, var(--bg-dark)); }
 .hero-full .slide img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: contain; }
 .hero-full .slide .fill img { object-fit: cover; filter: blur(28px) saturate(1.05); transform: scale(1.12); }
-@media (orientation: portrait) {
-  .hero-full .slide img { object-fit: cover; object-position: var(--px, 50%) 50%; }
-  .hero-full .slide .fill { display: none; }
-}
 .hero-full .media::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, .05); }
 /* Only a 5% veil, the same on every picture, so the room shows as photographed (user, 12 Nov 2026). The words on it
    carry their own text-shadow, and the collection name an outline */
@@ -105,19 +101,23 @@
    dark page colour, so the hero is only as tall as picture plus copy. Arrows sit on the picture's sides, dots along its
    foot, the collection name in its corner. */
 @media (orientation: portrait) {
-  .hero-full { --pic: calc(100vw / var(--z) * 9 / 16); display: block; height: auto; min-height: 0; }
-  .hero-full .slide { inset: 0 0 auto 0; height: auto; aspect-ratio: 16 / 9; }
-  .hero-full .slide img { object-fit: cover; object-position: 50% 50%; }
-  .hero-full > .inner { background: none; padding: calc(var(--pic) + 28px) 20px 40px; }
-  .hero-full.copy-off > .inner:not(.hero-alt) { visibility: visible; }
-  .hero-arrow { top: calc(var(--pic) / 2); bottom: auto; transform: translateY(-50%); width: 40px; height: 40px; font-size: 28px; }
-  .hero-arrow.prev { left: 10px; }
-  .hero-arrow.next { right: 10px; }
-  .hero-dots { top: calc(var(--pic) - 30px); bottom: auto; }
-  .hero-names { top: 12px; right: 14px; }
-  .hero-names a { font-size: clamp(22px, 3.4vw, 36px); }
+  .hero-full:not(.has-phone) { --pic: calc(100vw / var(--z) * 9 / 16); display: block; height: auto; min-height: 0; }
+  .hero-full:not(.has-phone) .slide { inset: 0 0 auto 0; height: auto; aspect-ratio: 16 / 9; }
+  .hero-full:not(.has-phone) .slide img { object-fit: cover; object-position: 50% 50%; }
+  .hero-full:not(.has-phone) .slide .fill { display: none; }
+  .hero-full:not(.has-phone) > .inner { background: none; padding: calc(var(--pic) + 28px) 20px 40px; }
+  .hero-full:not(.has-phone).copy-off > .inner:not(.hero-alt) { visibility: visible; }
+  .hero-full:not(.has-phone) .hero-arrow { top: calc(var(--pic) / 2); bottom: auto; transform: translateY(-50%); width: 40px; height: 40px; font-size: 28px; }
+  .hero-full:not(.has-phone) .hero-arrow.prev { left: 10px; }
+  .hero-full:not(.has-phone) .hero-arrow.next { right: 10px; }
+  .hero-full:not(.has-phone) .hero-dots { top: calc(var(--pic) - 30px); bottom: auto; }
+  .hero-full:not(.has-phone) .hero-names { top: 12px; right: 14px; }
+  .hero-full:not(.has-phone) .hero-names a { font-size: clamp(22px, 3.4vw, 36px); }
+  /* Once a room has its own phone picture (uploaded, 9:16) the hero is as tall as that picture, never taller than the
+     screen under the header. Every picture shows whole in it, over its blurred copy, and the copy sits on the first one. */
+  .hero-full.has-phone { --hh: max(22rem, min(calc(100svh / var(--z) - 4.5rem), calc(100vw / var(--z) * 16 / 9))); --pw: calc(100vw / var(--z)); }
+  .hero-full .slide.phone video.motion { display: none; }
 }
-
 
 /* Tiles: heading row + 3-up grid, optional overlay text */
 .tiles-head { max-width: 1340px; margin: 0 auto 40px; padding-inline: 20px; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px 48px; flex-wrap: wrap; }

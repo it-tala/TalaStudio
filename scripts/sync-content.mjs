@@ -29,7 +29,6 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
 import { edgeOf, fitOf } from '../src/lib/edge-core.mjs';
-import { focusOf } from '../src/data/hero-focus.mjs';
 import { STAGE, cmsHeaders, feedLink, fileUrl, readFeed } from './cms-feed.mjs';
 
 // R2 keys from .env when run on a PC (Cloudflare Pages passes its own variables)
@@ -45,7 +44,7 @@ const DRY = args.has('--dry');
 const PHOTO_WIDTHS = [480, 960, 1600, 2400];
 // LP 1 fills the whole screen on the landing page: sharp on large and retina screens (3840 only when the master has it)
 const HERO_WIDTHS = [960, 1600, 2400, 3200, 3840];
-// The phone hero: 9:16, cut from the 16:9 master (1215 = the full height of a 3840x2160 master), never enlarged
+// The phone hero: a 9:16 picture the team made (1215 x 2160 px), never cut from the 16:9 master, never enlarged
 const PORTRAIT_WIDTHS = [750, 1215];
 const SWATCH_WIDTHS = [160, 480];
 const DISPLAY_WIDTH = 1600; // the width a picture's src names (srcset offers the others)
@@ -269,7 +268,7 @@ function sheetItems(rows) {
 // The rooms and items of the released collections, in the same form as the sheet's
 function feedContent(feed) {
   const rooms = feed.rooms.map((r) => ({
-    slug: r.anchor, name: r.collection, room: r.room, description: r.description ?? null, focus: typeof r.focus === 'number' ? r.focus : null,
+    slug: r.anchor, name: r.collection, room: r.room, description: r.description ?? null,
     hero: feedLink(r.hero), mobile: feedLink(r.mobile), video: feedLink(r.video),
   }));
   for (const r of rooms) if (!/^[a-z0-9-]+$/.test(r.slug ?? '') || !r.name) throw new Error(`workspace feed: a room without a name or address (${r.name ?? '?'} ${r.room})`);
@@ -372,51 +371,26 @@ const uses = new Map(); // link -> Set of widths
 const need = (l, widths) => { if (!l || l.startsWith('/') || l.startsWith('r2:')) return; const s = uses.get(l) ?? new Set(); widths.forEach((w) => s.add(w)); uses.set(l, s); };
 // The landing page heroes: link -> its collection room (the first LP 1 LINK of each room, as `heroes` below), and the
 // team's phone picture for it, if any. Hero and phone pictures are stored at the higher AVIF quality.
-const heroRoom = new Map();
-const heroMobile = new Map();
+const heroRooms = new Set();
 const heroQuality = new Set();
 for (const it of items) {
   Object.values(it.links).forEach((l) => need(l, PHOTO_WIDTHS));
   need(it.links.hero, HERO_WIDTHS);
   [...it.finishes, it.handle].forEach((f) => need(f?.link, SWATCH_WIDTHS));
   const k = `${slug(it.collection)}/${it.room}`;
-  if (it.links.hero && ![...heroRoom.values()].includes(k)) {
-    heroRoom.set(it.links.hero, k);
+  if (it.links.hero && !heroRooms.has(k)) {
+    heroRooms.add(k);
     heroQuality.add(it.links.hero);
-    if (it.mobile) { heroMobile.set(it.links.hero, it.mobile); need(it.mobile, PORTRAIT_WIDTHS); heroQuality.add(it.mobile); }
+    if (it.mobile) { need(it.mobile, PORTRAIT_WIDTHS); heroQuality.add(it.mobile); }
   }
 }
-const roomFocus = new Map(); // where the workspace puts the middle of the phone picture
 for (const r of cms.rooms) {
-  const k = `${slug(r.name)}/${r.room}`;
-  if (r.focus !== null) roomFocus.set(k, r.focus);
   if (!r.hero) continue;
   need(r.hero, HERO_WIDTHS);
-  heroRoom.set(r.hero, k);
   heroQuality.add(r.hero);
-  if (r.mobile) { heroMobile.set(r.hero, r.mobile); need(r.mobile, PORTRAIT_WIDTHS); heroQuality.add(r.mobile); }
+  if (r.mobile) { need(r.mobile, PORTRAIT_WIDTHS); heroQuality.add(r.mobile); }
 }
-const portraitOf = (key) => roomFocus.get(key) ?? focusOf(key).portrait;
 
-// The middle of the 9:16 phone picture, in % of the master's width: set in hero-focus.mjs, else where sharp's attention
-// crop puts it (worked out on a small copy)
-async function portraitX(original, meta, key) {
-  const set = portraitOf(key);
-  if (typeof set === 'number') return { x: set, auto: false };
-  const h = 450;
-  const scaled = await sharp(original).rotate().resize({ height: h }).toBuffer();
-  const { info } = await sharp(scaled).resize({ width: Math.round(h * 9 / 16), height: h, fit: 'cover', position: sharp.strategy.attention }).toBuffer({ resolveWithObject: true });
-  const sw = Math.round(meta.width * h / meta.height);
-  return { x: Math.round(((info.attentionX ?? sw / 2) / sw) * 100), auto: true };
-}
-// The 9:16 cut of the master around x (% of its width): a sharp pipeline, and the cut's width
-function portraitCut(original, meta, x) {
-  const cw = Math.min(meta.width, Math.round(meta.height * 9 / 16));
-  const ch = Math.min(meta.height, Math.round(cw * 16 / 9));
-  const left = Math.max(0, Math.min(meta.width - cw, Math.round(meta.width * x / 100 - cw / 2)));
-  const top = Math.round((meta.height - ch) / 2);
-  return { cw, cut: () => sharp(original).rotate().extract({ left, top, width: cw, height: ch }) };
-}
 // One width in every format: sRGB with its profile, nothing else kept. A file already in storage is left as it is
 // (the names come from the content, so it is the same picture): a run that stopped half way picks up where it was.
 const sizes = []; // [key, bytes] of every file written this run, for the report
@@ -447,24 +421,20 @@ await pool([...uses.keys()], 6, async (l) => {
     return;
   }
   const widths = [...uses.get(l)].sort((a, b) => a - b);
-  // A hero without the team's phone picture gets one cut from it: is the stored cut the one wanted now?
-  const cutKey = heroRoom.has(l) && !heroMobile.has(l) ? heroRoom.get(l) : null;
-  const setX = cutKey ? portraitOf(cutKey) : undefined;
-  const cutOk = (a) => !cutKey || !!a?.portrait && (typeof setX === 'number' ? a.portrait.x === setX && !a.portrait.auto : a.portrait.auto);
   // Same photo as last time, stored in the current encoding at every width it needs now: nothing to download
   const old = before && before.id === photo.id && assets[before.hash]?.enc === ENCODING && assets[before.hash];
-  if (old && wanted(widths, old.w).every((w) => old.widths.includes(w)) && cutOk(old)) {
+  if (old && wanted(widths, old.w).every((w) => old.widths.includes(w))) {
     links[l] = before;
     return;
   }
   // A picture that fails (download, convert, upload) keeps its last one and the run goes on with the others
-  try { await convert(l, photo, widths, cutKey, cutOk); } catch (e) {
+  try { await convert(l, photo, widths); } catch (e) {
     changes.broken.push(`${l} (${e.name === 'TimeoutError' ? 'download timed out' : e.message})${before ? ', keeps its last picture' : ''}`);
     if (before) links[l] = before;
   }
 });
 
-async function convert(l, photo, widths, cutKey, cutOk) {
+async function convert(l, photo, widths) {
   const before = lastOf(l);
   const r = await download(photo.dl ?? `${photo.url}=d`, 4, photo.headers); // a Drive file, or the album photo at its original size
   if (!r.body) { changes.broken.push(`${l} (download HTTP ${r.status})`); if (before) links[l] = before; return; }
@@ -476,15 +446,8 @@ async function convert(l, photo, widths, cutKey, cutOk) {
   const todo = fit.filter((w) => !have.includes(w));
   const hero = heroQuality.has(l);
   if (!DRY) for (const w of todo) await encodeAll(() => sharp(original).rotate(), (f) => `img/${hash}/${w}.${f}`, w, hero);
-  // The phone cut: kept when the same cut is stored already, else made (under new names; an older cut stays)
-  let portrait = assets[hash]?.portrait ?? null;
-  if (cutKey && !cutOk(assets[hash])) {
-    const { x, auto } = await portraitX(original, meta, cutKey);
-    const { cw, cut } = portraitCut(original, meta, x);
-    const pw = wanted(PORTRAIT_WIDTHS, cw);
-    if (!DRY) for (const w of pw) await encodeAll(cut, (f) => `img/${hash}/p${x}-${w}.${f}`, w, true);
-    portrait = { x, auto, widths: pw };
-  }
+  // (phone cuts made until Dec 2026 stay on record, so --prune can delete their files with the picture)
+  const portrait = assets[hash]?.portrait;
   const edge = await edgeOf(original).catch(() => null);
   assets[hash] = {
     enc: ENCODING, formats: FORMATS, w: meta.width, h: meta.height, widths: [...new Set([...have, ...fit])].sort((a, b) => a - b),
@@ -494,7 +457,7 @@ async function convert(l, photo, widths, cutKey, cutOk) {
     fit: await fitOf(original).catch(() => null),
   };
   links[l] = { id: photo.id, hash };
-  changes.downloaded.push(`${l} -> ${hash} (${meta.width}x${meta.height} ${meta.format}${todo.length ? `, ${todo.length} width(s) in ${FORMATS.join(' + ')}` : ''}${cutKey ? `, phone cut ${cutKey} at x ${portrait.x}%${portrait.auto ? ' (auto)' : ''}` : ''})`);
+  changes.downloaded.push(`${l} -> ${hash} (${meta.width}x${meta.height} ${meta.format}${todo.length ? `, ${todo.length} width(s) in ${FORMATS.join(' + ')}` : ''})`);
 }
 
 // Pictures the feed names by their place in the bucket: the copies there are used as they are, never converted again
@@ -584,7 +547,7 @@ const outItems = items.map((it) => ({
 // A collection room's hero: the first LP 1 LINK among its rows (the bed for a bedroom, the sofa for a living room)
 const heroes = {};
 // Each hero's phone picture, by the hero's hash: where its files are (base + width + .avif|.webp) and their widths.
-// The team's own (LP 1 MOBILE LINK) when the sheet has one, else the cut made above.
+// Only a picture the team made for phones (uploaded in the workspace, or LP 1 MOBILE LINK), never a cut of the hero.
 const portraits = {};
 for (const { k, hero, mobile } of [...cms.rooms.map((r) => ({ k: `${slug(r.name)}/${r.room}`, hero: r.hero, mobile: r.mobile })),
   ...items.map((it) => ({ k: `${slug(it.collection)}/${it.room}`, hero: it.links.hero, mobile: it.mobile }))]) {
@@ -592,8 +555,7 @@ for (const { k, hero, mobile } of [...cms.rooms.map((r) => ({ k: `${slug(r.name)
     heroes[k] = srcOf(hero);
     const h = links[hero].hash;
     const mh = mobile && links[mobile]?.hash;
-    if (mh && assets[mh]) portraits[h] = { base: `img/${mh}/`, widths: assets[mh].widths, team: true };
-    else if (assets[h]?.portrait) portraits[h] = { base: `img/${h}/p${assets[h].portrait.x}-`, widths: assets[h].portrait.widths };
+    if (mh && assets[mh]) portraits[h] = { base: `img/${mh}/`, widths: assets[mh].widths };
   }
 }
 

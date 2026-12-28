@@ -37,7 +37,7 @@ const FEED = {
   version: 3, stage: 'live', releases: [{ code: 'ZA', no: 1 }, { code: 'NW', no: 1 }], from_tracker: ['Doheny'], finishes: [], pages: [], posts: [], site: {},
   rooms: [
     { key: 'zuma/bedroom', collection: 'Zuma', room: 'bedroom', anchor: 'zuma', description: 'Released text', published: true, hero: album('zahero'), video: 'https://talastudio.net/motion/zuma-bedroom.mp4' },
-    { key: 'new-one/bedroom', collection: 'New One', room: 'bedroom', anchor: 'new-one', description: 'Fresh', published: true, focus: 40, hero: image(1), video: image(9) },
+    { key: 'new-one/bedroom', collection: 'New One', room: 'bedroom', anchor: 'new-one', description: 'Fresh', published: true, focus: 40, hero: image(1), mobile: image(4), video: image(9) },
   ],
   items: [
     item('ZA-101', 'Zuma', 'Bed', { front: album('zafront') }),
@@ -69,7 +69,7 @@ globalThis.fetch = async (url, o = {}) => {
   return new Response(o.method === 'HEAD' ? null : readFileSync(f));
 };`;
 const png = (w, h, c) => sharp({ create: { width: w, height: h, channels: 3, background: { r: c, g: 90, b: 60 } } }).png().toBuffer();
-const PNG = { 'photo-1.png': await png(640, 360, 10), 'photo-2.png': await png(320, 240, 20), 'photo-3.png': await png(320, 240, 30) };
+const PNG = { 'photo-1.png': await png(640, 360, 10), 'photo-2.png': await png(320, 240, 20), 'photo-3.png': await png(320, 240, 30), 'photo-4.png': await png(1215, 2160, 35) };
 for (let i = 0; i < 31; i++) PNG[`frame-${i}.png`] = await png(1440, 8, 40 + i);
 const VIDEO = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(40)]);
 const hashOf = (data, enc = '') => createHash('sha256').update(data).update(enc).digest('hex').slice(0, 16);
@@ -110,7 +110,9 @@ test('a released collection comes from the workspace, the others stay on the she
   assert.equal(by(c.items, 'NW-102').folder, 'new-one/bedroom/bed-nw-102'); // two items with one name stay two
   assert.deepEqual(c.motion['zuma/bedroom'], { video: '/motion/zuma-bedroom.mp4', poster: '/motion/zuma-bedroom.jpg' });
   assert.equal(c.motion['new-one/bedroom'].video, `https://media.test/video/${hashOf(VIDEO)}.mp4`);
-  assert.equal(c.portraits[hashOf(PNG['photo-1.png'], 'avif-v1')].base.split('/p')[1], '40-'); // the phone cut set in the workspace
+  // only the uploaded phone picture: nothing is cut from a hero, and an old cut on record (Doheny, Zuma) is not used
+  assert.deepEqual(c.portraits, { [hashOf(PNG['photo-1.png'], 'avif-v1')]: { base: `img/${hashOf(PNG['photo-4.png'], 'avif-v1')}/`, widths: [750, 1215] } });
+  assert.ok(!lines(dir, 'written.txt').some((l) => /\/p\d+-\d+\./.test(l)));
 }));
 
 test('a 3D view: 31 renders in turning order, one with a missing render is left off', withSite((dir) => {
