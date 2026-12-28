@@ -6,8 +6,8 @@
 //   3. Opens every Google Photos album link the site uses and takes its first photo. A photo already uploaded (same
 //      album, same photo) is not downloaded again; a new or changed one is converted to AVIF and WebP at several widths,
 //      analysed (edge colours, card fit) and uploaded under a name made from its content (img/<hash>/<width>.avif|.webp).
-//      A landing page hero (LP 1) also gets a 9:16 phone picture cut from it (img/<hash>/p<x>-<width>.*), unless the
-//      sheet has the team's own phone picture for it (LP 1 MOBILE LINK, when that column exists).
+//      A landing page hero (LP 1) can have a 9:16 phone picture the team made (uploaded in the workspace, or LP 1
+//      MOBILE LINK when that column exists). It is never cut from the hero.
 //   4. Collections released in the workspace come from its feed instead of the sheet (scripts/cms-feed.mjs, off without
 //      CMS_URL): rooms, items, texts and uploaded pictures, 3D views (31 renders per item) and hero videos.
 //   5. Reports what changed since the last run (items, text, pictures, broken links) and writes content.json.
