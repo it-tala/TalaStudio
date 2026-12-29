@@ -1,15 +1,21 @@
 // What the tablet keeps by itself, so that the app works without internet: the last list, forms that are not finished, work and photos that are not sent, drawings.
+import { practice } from './mode';
 let db: Promise<IDBDatabase> | null = null;
 const STORES = ['kv', 'acts', 'photos', 'files'] as const;
 type Store = (typeof STORES)[number];
 function open() {
   return (db ??= new Promise((ok, no) => {
-    const r = indexedDB.open('tala-qc', 1);
+    const r = indexedDB.open(practice ? 'tala-qc-practice' : 'tala-qc', 1);
     r.onupgradeneeded = () => { for (const s of STORES) r.result.createObjectStore(s, s === 'acts' ? { keyPath: 'n', autoIncrement: true } : undefined); };
     r.onsuccess = () => ok(r.result); r.onerror = () => { db = null; no(r.error); };
   }));
 }
+// practising also works where the browser gives no storage: then it lasts until the page is closed
+const mem = { on: false, n: 0, kv: new Map(), acts: new Map(), photos: new Map(), files: new Map() };
+const memory = { get: (s: Store, k: any) => mem[s].get(k), getAll: (s: Store) => [...mem[s].values()], getAllKeys: (s: Store) => [...mem[s].keys()], put: (s: Store, v: any, k?: any) => { const key = k ?? v.n ?? ++mem.n; mem[s].set(key, s === 'acts' ? { ...v, n: key } : v); return key; }, delete: (s: Store, k: any) => { mem[s].delete(k); }, clear: (s: Store) => mem[s].clear() };
+const noStorage = async () => { if (practice && !mem.on) await open().catch(() => { mem.on = true; }); return mem.on; };
 async function run<T>(s: Store, mode: IDBTransactionMode, f: (o: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  if (await noStorage()) { const o = Object.fromEntries(Object.entries(memory).map(([k, g]) => [k, (...a: any[]) => ({ result: (g as any)(s, ...a) })])); return (f(o as any) as any).result; }
   const t = (await open()).transaction(s, mode); const r = f(t.objectStore(s));
   return new Promise((ok, no) => { t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error ?? r.error); });
 }
@@ -21,6 +27,7 @@ export const del = (s: Store, k: IDBValidKey) => run(s, 'readwrite', (o) => o.de
 export const wipe = async () => { for (const s of STORES) await run(s, 'readwrite', (o) => o.clear() as IDBRequest<undefined>); };
 /** One finished form: the work and its photos are saved together or not at all. */
 export async function keep(act: Act, photos: { id: string; blob: Blob }[], draft: string) {
+  if (await noStorage()) { for (const p of photos) memory.put('photos', { id: p.id, blob: p.blob, act: act.id, person: act.person }, p.id); memory.put('acts', act); memory.delete('kv', draft); return; }
   const t = (await open()).transaction(['acts', 'photos', 'kv'], 'readwrite');
   t.objectStore('acts').add(act); for (const p of photos) t.objectStore('photos').put({ id: p.id, blob: p.blob, act: act.id, person: act.person }, p.id); t.objectStore('kv').delete(draft);
   return new Promise<void>((ok, no) => { t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error); });

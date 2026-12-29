@@ -7,6 +7,9 @@ For the QC people who check the running production. Not linked from the site, `n
 2. The tablet shows a 6-digit code. A company account types it in the workspace: **QC › People and tablets** (`workspace.talastudio.net/qc`).
 3. The QC person signs in with the PIN the workspace showed once. A tablet can belong to one person.
 
+## Practice
+`https://talastudio.net/qc/#practice` (or "Practice first" on the first screen) opens the same app with four made-up orders and PIN 123456, to try the whole flow. It needs no lead, no code and no database, keeps its data in a storage of its own on the tablet and sends nothing. "Leave practice" in Account goes back to the real app. Files: `mode.ts`, `practice.ts`. `PUBLIC_QC_PRACTICE=1` makes a build that is practice only.
+
 ## What it does
 Tasks, items with the shop drawing, comparing order / drawing / product sizes, the check with the head of production, full measuring, quick check, issues and repairs, schedule, labels with a QR code (100 × 60 mm), scanning.
 Everything works without internet: work and photos wait on the tablet and are sent later. The first start and signing in need internet.

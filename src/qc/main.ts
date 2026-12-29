@@ -4,6 +4,8 @@ import { allowPlace, drawing, drop, onChange, retry, s, save, signIn, signOut, s
 import { configured, getFile } from './door';
 import * as store from './store';
 import * as L from './logic.mjs';
+import { enter, leave, only, practice } from './mode';
+import * as trial from './practice';
 import type { Data, Drawing, Issue, Item, Line, Piece, Stage } from './store';
 
 const app = document.getElementById('app')!;
@@ -41,7 +43,7 @@ function tasksScreen(d: Data) {
     return link(`data/${i.id}`, `<span class="grow"><b>Read the drawing: ${esc(i.code)}</b><small>${sub}</small><small>${esc(differWords(i))}</small></span>${icon('next')}`);
   };
   const part = (title: string, rows: any[], sub: string) => (rows.length ? `<section class="card list"><h2>${title} <span>${rows.length}</span></h2><p>${sub}</p>${rows.map(row).join('')}</section>` : '');
-  return `<h1>Tasks</h1><p class="lead">${esc(d.me.name)}, ${day(today())}</p>
+  return `<h1>Tasks</h1><p class="lead">${esc(d.me.name)}, ${day(today())}</p>${practice ? '<div id="steps"></div>' : ''}
     ${part('Check now', by('now'), 'Finished pieces and repairs that are due.')}
     ${part('With the head of production', by('stage'), 'Look at the work together and agree on the date. Production keeps going.')}
     ${part('Does the data match?', by('data'), 'The order and the newest drawing are not the same. Read the sizes on the drawing.')}
@@ -54,6 +56,16 @@ const stateChip = (i: Item) => {
   if (L.readyForQc(i)) return chip('Ready for QC', 'warn');
   const c = L.currentStage(i) as Stage | null; return chip(c ? (L.STAGE as any)[c.stage] : 'Not started');
 };
+/** What there is to try, with a tick for what was done. */
+async function practiceSteps() {
+  const did = await trial.done(), box = document.getElementById('steps'); if (!box) return;
+  const STEPS: [string, string, string, string][] = [
+    ['sizes', 'Compare the data', 'BW-310 has a newer drawing. Open R4, read the sizes and save them.', 'data/try-3'], ['stage', 'Check with the head of production', 'Look at the assembly of BW-301 together and agree on a finish date.', 'stage/try-2/assembly'],
+    ['check-rework', 'Find a wrong size', 'Measure chair BW-316, piece 1, and write a height of 865. The app asks for a repair date.', 'measure/try-1-1'], ['recheck', 'Check a repair', 'CA-103, piece 2: the scratch should be gone today.', 'issue/try-issue'],
+    ['check-pass', 'Pass a piece', 'Quick check of CA-103, piece 3. Its label comes next.', 'check/try-4-3'], ['issue', 'Report an issue', 'Something wrong with the whole order? Report it from the item.', 'report/try-2']];
+  const n = STEPS.filter(([k]) => did.includes(k)).length;
+  box.innerHTML = `<section class="card list"><h2>Practice day <span>${n} of ${STEPS.length}</span></h2><p>${n === STEPS.length ? 'You did every step. Start over in Account whenever you like.' : 'Do these in any order, or just use the app.'}</p>${STEPS.map(([k, t, x, h]) => link(h, `<i class="done ${did.includes(k) ? 'on' : ''}">${did.includes(k) ? icon('check', 18) : ''}</i><span class="grow"><b>${t}</b><small>${x}</small></span>${did.includes(k) ? chip('Done', 'ok') : icon('next')}`)).join('')}</section>`;
+}
 let query = '';
 function itemsScreen(d: Data) {
   const runs = [...new Set(d.items.map((i) => i.run))];
@@ -189,12 +201,13 @@ function accountScreen() {
   const wrong = s.acts.filter((a) => a.failed), wait = s.acts.length - wrong.length, NAME: Record<string, string> = { check: 'Check', issue: 'Issue', recheck: 'Repair check', stage: 'Production check', sizes: 'Sizes on the drawing' };
   return `<h1>Account</h1><section class="card"><h2>${esc(s.data!.me.name)}</h2><dl><dt>Tablet</dt><dd>${esc(s.tablet)}</dd><dt>Last sync</dt><dd>${s.raw ? time(s.raw.at) : ''}</dd><dt>Not sent yet</dt><dd>${plural(wait, 'form')}, ${plural(s.photos, 'photo')}</dd><dt>Version</dt><dd>${VERSION}</dd></dl><div class="btns"><button class="btn" data-do="sync">Sync now</button><button class="btn" data-do="out">Sign out</button></div></section>
     ${wrong.length ? `<section class="card list"><h2>Could not be saved <span>${wrong.length}</span></h2>${wrong.map((a) => `<div class="row"><span class="grow"><b>${NAME[a.type] ?? a.type}, ${time(a.at)}</b><small>${esc(a.failed)}</small></span><button class="btn small" data-retry="${a.n}">Try again</button><button class="btn small" data-drop="${a.n}">Delete</button></div>`).join('')}</section>` : ''}
+    ${practice ? `<section class="card"><h2>Practice</h2><p>These orders are made up and stay on this tablet. Your lead and the workshop see nothing of it.</p><div class="btns"><button class="btn" data-do="over">Start over</button>${only ? '' : '<button class="btn" data-do="leave">Leave practice</button>'}</div></section>` : ''}
     <section class="card"><h2>Place of this tablet</h2><p>While the app is open it tells your lead where the tablet is and how full the battery is, so that a lost tablet can be found. It stops when the app is closed.</p>${s.place === 'on' ? '<p class="note ok">Place is on.</p>' : `<button class="btn" data-do="place">${s.place === 'blocked' ? 'Try again' : 'Turn on'}</button>${s.place === 'blocked' ? '<p class="note warn">The browser blocks the place. Allow Location for talastudio.net in the browser settings.</p>' : ''}`}</section>`;
 }
 function labelsScreen(i: Item) {
-  const only = path()[2];
-  return `<div class="noprint">${back(`item/${i.id}`, i.code)}<h1>Labels</h1><p class="lead">${esc(i.code)} ${esc(i.name)}. Label size 100 × 60 mm, one per page.</p><button class="btn accent" data-do="print">Print ${plural(i.pieces.length, 'label')}</button></div>
-    <div class="labels">${i.pieces.filter((p) => !only || p.id === only).map((p) => { const q = qrcode(0, 'M'); q.addData(`https://talastudio.net/qc/#p/${p.code}`); q.make(); return `<article class="label"><div class="qr">${q.createSvgTag({ scalable: true, margin: 0 })}</div><div><b>${esc(i.code)}</b><p>${esc(i.name)}</p><p>${mm(i.use?.size ?? i.order)}</p><p>${esc(i.jo)}, piece ${p.no} of ${i.qty}</p><p class="res">${p.state === 'passed' && p.last ? `QC passed ${time(p.last.at).split(',')[0]}, ${esc(p.last.by)}` : 'QC not passed yet'}</p><small>${esc(p.code)}</small></div></article>`; }).join('')}</div>`;
+  const only1 = path()[2];
+  return `<div class="noprint">${back(`item/${i.id}`, i.code)}<h1>Labels</h1><p class="lead">${esc(i.code)} ${esc(i.name)}. Label size 100 × 60 mm, one per page.</p>${only ? '<p class="note">On the tablet a Print button stands here.</p>' : `<button class="btn accent" data-do="print">Print ${plural(only1 ? 1 : i.pieces.length, 'label')}</button>`}</div>
+    <div class="labels">${i.pieces.filter((p) => !only1 || p.id === only1).map((p) => { const q = qrcode(0, 'M'); q.addData(`https://talastudio.net/qc/#p/${p.code}`); q.make(); return `<article class="label"><div class="qr">${q.createSvgTag({ scalable: true, margin: 0 })}</div><div><b>${esc(i.code)}</b><p>${esc(i.name)}</p><p>${mm(i.use?.size ?? i.order)}</p><p>${esc(i.jo)}, piece ${p.no} of ${i.qty}</p><p class="res">${p.state === 'passed' && p.last ? `QC passed ${time(p.last.at).split(',')[0]}, ${esc(p.last.by)}` : 'QC not passed yet'}</p><small>${esc(p.code)}</small></div></article>`; }).join('')}</div>`;
 }
 let camera: MediaStream | null = null;
 const stopCamera = () => { camera?.getTracks().forEach((t) => t.stop()); camera = null; };
@@ -217,21 +230,22 @@ function top() {
   const wait = s.acts.length + s.photos, wrong = s.acts.some((a) => a.failed);
   return `<a href="#account" class="chip ${wrong ? 'bad' : wait || !s.online ? 'warn' : 'ok'}">${icon('cloud', 18)} ${wrong ? 'Look at this' : wait ? `${wait} to send` : s.online ? 'Saved' : 'No internet'}</a><a href="#account" class="chip ${s.place === 'on' ? 'ok' : 'warn'}">${icon('pin', 18)} Place ${s.place === 'on' ? 'on' : 'off'}</a><a class="btn small" href="#scan">${icon('scan', 18)} Scan</a>`;
 }
-const gate = (title: string, body: string) => { app.innerHTML = `<div class="gate"><img src="/logo-mark.png" alt="TalaStudio" width="48" height="48"><section class="card"><h1>${title}</h1>${body}</section></div>`; };
+const BAND = practice ? '<p class="band">Practice. Nothing is sent to your lead or the workshop.</p>' : '', TRY = practice ? '' : '<button class="btn wide" data-do="try">Practice first</button>';
+const gate = (title: string, body: string) => { app.innerHTML = `${BAND}<div class="gate"><img src="/logo-mark.png" alt="TalaStudio" width="48" height="48"><section class="card"><h1>${title}</h1>${body}</section></div>`; };
 let shown = '';
 function render(force = false) {
-  if (!configured) return gate('Not set up', '<p>PUBLIC_TRACKER_URL and PUBLIC_TRACKER_KEY are missing in this build.</p>');
+  if (!configured) return gate('Not set up', '<p>PUBLIC_TRACKER_URL and PUBLIC_TRACKER_KEY are missing in this build.</p>' + TRY);
   if (s.status !== 'ok' || !s.data) {
     const k = `${s.status}${s.code}${s.people.map((p) => p.id)}${s.online}`; if (k === shown && !force) return; shown = k;
-    if (s.status === 'waiting') return gate('Connect this tablet', `<p>Your lead opens QC, Tablets in the TalaStudio workspace and types this code.</p><p class="code" aria-label="Code">${esc(s.code)}</p><p class="muted">This screen goes on by itself.</p>`);
+    if (s.status === 'waiting') return gate('Connect this tablet', `<p>Your lead opens QC, Tablets in the TalaStudio workspace and types this code.</p><p class="code" aria-label="Code">${esc(s.code)}</p><p class="muted">This screen goes on by itself.</p>${TRY}`);
     if (s.status === 'removed') return gate('This tablet was removed', '<p>Orders and drawings were deleted from it. Give the tablet back to your lead.</p>');
-    if (s.status === 'sign_in') return gate('Sign in', s.people.length ? `<p>${esc(s.tablet)}</p><form data-form="login">${s.people.length === 1 ? `<input type="hidden" name="person" value="${s.people[0].id}"><p><b>${esc(s.people[0].name)}</b></p>` : `<label class="field"><span>Name</span><select name="person" required><option value="">Choose</option>${s.people.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>`}<label class="field"><span>PIN, 6 digits</span><input name="pin" type="password" inputmode="numeric" pattern="\\d{6}" maxlength="6" required autocomplete="off"></label><p class="err" role="alert"></p><button class="btn accent wide">Sign in</button></form>` : '<p>Nobody can sign in on this tablet yet. Ask your lead to add you in the workspace.</p>');
-    return gate(s.online ? 'Starting' : 'No internet', `<p>${s.online ? 'One moment…' : 'The first start needs internet. It tries again by itself.'}</p>`);
+    if (s.status === 'sign_in') return gate('Sign in', s.people.length ? `<p>${esc(s.tablet)}</p><form data-form="login">${s.people.length === 1 ? `<input type="hidden" name="person" value="${s.people[0].id}"><p><b>${esc(s.people[0].name)}</b></p>` : `<label class="field"><span>Name</span><select name="person" required><option value="">Choose</option>${s.people.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>`}<label class="field"><span>PIN, 6 digits</span><input name="pin" type="password" inputmode="numeric" pattern="\\d{6}" maxlength="6" required autocomplete="off"></label>${practice ? `<p class="note">The PIN for practice is ${trial.PIN}.</p>` : ''}<p class="err" role="alert"></p><button class="btn accent wide">Sign in</button></form>` : '<p>Nobody can sign in on this tablet yet. Ask your lead to add you in the workspace.</p>');
+    return gate(s.online ? 'Starting' : 'No internet', `<p>${s.online ? 'One moment…' : 'The first start needs internet. It tries again by itself.'}</p>${s.online ? '' : TRY}`);
   }
   const [v, a, b] = path(), d = s.data;
   if (!TABS.some(([k]) => k === v) && !IN[v] && v !== 'p') { location.replace('#tasks'); return; }
   if (v === 'p') { const f = L.findPiece(d.items, a); location.replace(f ? `#piece/${f.piece.id}` : '#items'); return; }
-  if (!app.querySelector('main') || shown === '') app.innerHTML = `<header><a class="brand" href="#tasks"><img src="/logo-mark.png" alt="" width="40" height="40"><span><b>TalaStudio</b><br>QC</span></a><div class="top"></div></header><main tabindex="-1"></main><nav aria-label="Sections">${TABS.map(([k, n]) => `<a href="#${k}" data-tab="${k}">${icon(k)}<span>${n}</span></a>`).join('')}</nav>`;
+  if (!app.querySelector('main') || shown === '') app.innerHTML = `${BAND}<header><a class="brand" href="#tasks"><img src="/logo-mark.png" alt="" width="40" height="40"><span><b>TalaStudio</b><br>QC</span></a><div class="top"></div></header><main tabindex="-1"></main><nav aria-label="Sections">${TABS.map(([k, n]) => `<a href="#${k}" data-tab="${k}">${icon(k)}<span>${n}</span></a>`).join('')}</nav>`;
   app.querySelector('.top')!.innerHTML = top();
   app.querySelectorAll<HTMLElement>('[data-tab]').forEach((x) => { const on = x.dataset.tab === v || IN[v] === x.dataset.tab; x.toggleAttribute('aria-current', on); });
   const here = location.hash, main = app.querySelector('main')!;
@@ -247,6 +261,7 @@ function render(force = false) {
     : v === 'piece' && at ? pieceScreen(at.item, at.piece) : (v === 'check' || v === 'measure') && at ? checkScreen(at.item, at.piece, v === 'measure') : issue ? issueScreen(issue) : missing();
   main.scrollTop = fresh ? 0 : y; if (fresh) main.focus({ preventScroll: true });
   if (v === 'items') filterItems();
+  if (v === 'tasks' && practice) void practiceSteps();
   main.querySelectorAll<HTMLElement>('[data-photo]').forEach(async (x) => { if (!x.dataset.photo) return; const f = await getFile(x.dataset.photo).catch(() => null); if (f) { const u = URL.createObjectURL(f); x.innerHTML = `<img src="${u}" alt="Photo of the issue">`; } else x.innerHTML = '<span>Needs internet</span>'; });
   const form = main.querySelector<HTMLFormElement>('form[data-draft]'); if (form) void restore(form);
 }
@@ -277,6 +292,7 @@ function drawShots(f: HTMLFormElement) {
   undo.forEach((u) => URL.revokeObjectURL(u)); undo = [];
   const want: Line[] = JSON.parse(box.dataset.shots!), pic = (p: Pic, name: string) => { const u = URL.createObjectURL(p.blob); undo.push(u); return `<div class="shot"><img src="${u}" alt="${esc(name)}"><button type="button" class="rm" data-rm="${p.id}" aria-label="Delete photo, ${esc(name)}">${icon('x', 18)}</button><span>${esc(name)}</span></div>`; };
   const add = (k: string, name: string) => `<label class="shot add">${icon('camera', 26)}<span>${esc(name)}</span><input type="file" accept="image/*" capture="environment" data-shot="${esc(k)}"></label>`;
+  if (practice && !box.nextElementSibling) box.insertAdjacentHTML('afterend', '<button type="button" class="btn" data-do="sample">Use sample photos</button>');
   box.innerHTML = want.map((q) => { const p = pics.find((x) => x.shot === q.key); return p ? pic(p, q.label) : add(q.key, q.label); }).join('') + pics.filter((p) => !want.some((q) => q.key === p.shot)).map((p) => pic(p, 'Extra photo')).join('') + (pics.length < 20 ? add('extra', want.length ? 'Extra photo' : 'Add photo') : '');
 }
 const now = (f: HTMLFormElement) => { const v = values(f), at = pieceOf(f.dataset.id)!, c = s.data!.conf, full = f.dataset.kind === 'full';
@@ -331,16 +347,20 @@ app.addEventListener('click', async (e) => {
   if (t.dataset.rm) { pics = pics.filter((p) => p.id !== t.dataset.rm); const f = t.closest('form')!; drawShots(f); keepDraft(f); return; }
   if (t.dataset.retry) return void retry(Number(t.dataset.retry));
   if (t.dataset.drop) { if (t.dataset.sure) return void drop(Number(t.dataset.drop)); t.dataset.sure = '1'; t.textContent = 'Really delete?'; return; }
+  if (t.dataset.do === 'try') return enter();
+  if (t.dataset.do === 'leave') return leave();
+  if (t.dataset.do === 'over') { if (!t.dataset.sure) { t.dataset.sure = '1'; t.textContent = 'Really start over?'; return; } await trial.startOver(); location.hash = '#tasks'; if (only) { s.raw = s.data = null; s.status = 'start'; shown = ''; await sync(true); render(true); } else location.reload(); return; }
+  if (t.dataset.do === 'sample') { const f = t.closest('form')!, want: Line[] = JSON.parse(f.querySelector<HTMLElement>('[data-shots]')!.dataset.shots!); for (const w of want.length ? want : [{ key: 'extra', label: 'Work in the workshop' }]) if (!pics.some((p) => p.shot === w.key)) pics.push({ id: crypto.randomUUID(), shot: w.key, at: new Date().toISOString(), blob: await trial.samplePhoto(w.label) }); drawShots(f); keepDraft(f); return; }
   if (t.dataset.do === 'print') print();
   if (t.dataset.do === 'back') { if (history.length > 1) history.back(); else go('items'); }
   if (t.dataset.do === 'place') { t.textContent = 'Asking…'; await allowPlace(); render(true); }
   if (t.dataset.do === 'sync') { t.setAttribute('aria-busy', 'true'); await sync(true); toast(s.online ? 'Up to date' : 'No internet. It is sent later'); render(true); }
   if (t.dataset.do === 'out') { await signOut(); shown = ''; render(true); }
 });
-addEventListener('hashchange', () => { flush(); render(); });
+addEventListener('hashchange', () => { flush(); if (!practice && location.hash === '#practice') return location.reload(); render(); });
 addEventListener('pagehide', flush);
 onChange(() => render());
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if (!only && 'serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register('/qc/sw.js', { scope: '/qc/' }).then(() => navigator.serviceWorker.ready).then(async (r) => {
     const pdf = await import('./pdf'); await pdf.engine(); // the drawing viewer must be there without internet too
     r.active?.postMessage(['/qc/', '/logo-mark.png', ...performance.getEntriesByType('resource').map((e) => e.name).filter((u) => /\/_astro\/|fonts\.g/.test(u)), ...pdf.files]);
