@@ -1,0 +1,14 @@
+{
+  "name": "TalaStudio QC",
+  "short_name": "QC",
+  "id": "/qc/",
+  "start_url": "/qc/",
+  "scope": "/qc/",
+  "display": "standalone",
+  "background_color": "#f8f8f8",
+  "theme_color": "#f8f8f8",
+  "icons": [
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/favicon.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

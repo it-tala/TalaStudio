@@ -3,6 +3,11 @@
 Astro static site for talastudio.net. README.md covers running, content pipeline and pages. Pushing `main` rebuilds the
 live site (Cloudflare Workers Builds, about a minute). Work on a branch and merge to `main` only when asked.
 
+# QC app for the tablets
+
+`/qc` (`src/qc`, guide `docs/qc-app.md`) is a staff app, not part of the site. Its database side is in talait/talastudio-supabase (`public.qc_tablet`, schema `qc`).
+Never show buyers, prices or pay there, and keep it out of the sitemap and the menus.
+
 # Visitor tracker: making links
 
 The site logs visits to Supabase. Two kinds of tracked link:
