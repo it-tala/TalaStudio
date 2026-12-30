@@ -24,6 +24,11 @@
 // sources, re-encoded without sound (H.264 CRF 21 for the 2560x1440 sources, 720p sources lanczos-upscaled to 1440p at
 // CRF 23; silver-lake-living 2044x1440, own aspect). Last frames checked: each ends on its room shot. Doheny living and
 // Calabasas bedroom came from the user's chat upload (Drive files over the 10 MB connector limit).
+// 19 Dec 2026, Encinal (branch encinal): encinal-bedroom, encinal-living, encinal-dining from the tracker's VIDEO MOTION
+// folder. The current files there (encinal_<room>_1080p_60fps.mp4, 14 to 15 MB) are over the 10 MB connector limit, so
+// these are made from the 720p 60 fps versions in the folder's ARCHIVE (same shots, 5 s, ending on the room shot),
+// lanczos-upscaled to 2560x1440 at CRF 23 like the other 720p sources. Swap in the 1080p files when they are at hand;
+// the `drive` ids below are the 720p sources used.
 //
 // A cover not listed shows its photo as before. Without script, with "reduce motion" or "save data" no video plays.
 const v = (name, drive) => ({ video: `/motion/${name}.mp4`, poster: `/motion/${name}.jpg`, drive });
@@ -42,6 +47,9 @@ export const heroMotion = {
   'silver-lake/bedroom': v('silver-lake-bedroom', '1vFZqUgEYGKi0jKq-T878OvA9LRLCOSJh'),
   'silver-lake/living': v('silver-lake-living', '1BzVUrcUu1EhzWHRkmDd7RgliG6U7_8VH'),
   'silver-lake/dining': v('silver-lake-dining', '1nLF-yTgm_YE4fTbEciv4UQ6zmBSxWOl7'),
+  'encinal/bedroom': v('encinal-bedroom', '1wjFw5BpZK9HCKic3XZeisDcOW0IQoY97'),
+  'encinal/living': v('encinal-living', '1tpKtktN_S2OGoEV_0h0jucCrbuPvbXsF'),
+  'encinal/dining': v('encinal-dining', '1gH0tnF4kSIg--trsMidNiVKiPCsS49Be'),
 };
 
 export const motionOf = (key) => heroMotion[key] ?? null;
