@@ -38,6 +38,8 @@ The whole setup in order, with the deploy hooks: `docs/website-connection.md` in
 - A 3D view is 31 renders (61 for a half turn) in two sizes, 480 and 1440 px (about 2.6 MB per set). The page loads the small ones first, then the sharp ones, and only when
   a visitor opens the view. A build converts missing sets for at most `SPIN_MINUTES` (8); a set that does not fit is left out and reported,
   and the next build goes on with it.
+- A room's phone picture (9:16) is always one the team uploaded; the build never cuts one from the desktop hero. Upright screens show it whole in a
+  taller hero, without the video. A room without one shows its whole desktop picture there.
 - Hero videos are copied as they are to `video/<hash>.mp4`.
 - Pictures of the last releases are kept by `--prune` (`feed.keep`), so an earlier release can be put back.
 - The bucket is in Asia-Pacific and the visitors are in America. Files are cached by Cloudflare near the visitor for up to a year, but the first

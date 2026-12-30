@@ -2,7 +2,7 @@
 // of TS LINE SHEET. Not kept in git: `npm run build` and `npm run dev` write it first. Pictures live in Cloudflare R2
 // (or public/media when the pipeline runs without R2 keys), one file per width and format:
 // <base>/img/<hash>/<width>.avif and .webp (pictures of the older WebP-only encoding have no `formats` and no AVIF).
-// A landing page hero also has a 9:16 phone picture (`portraits`, by the hero's hash).
+// A landing page hero can have a 9:16 phone picture the team uploaded (`portraits`, by the hero's hash).
 // Pages name a picture by its WebP address (the fallback every browser shows); the helpers here give its other widths
 // and formats.
 import { existsSync, readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ export type Asset = {
   w: number; h: number; widths: number[]; ratio: number; formats?: Format[];
   edge: { x: string; y: string } | null; fit: { scale: number; shift: number; shiftY: number } | null;
 };
-export type Portrait = { base: string; widths: number[]; team?: boolean };
+export type Portrait = { base: string; widths: number[] };
 export type Finish = { name: string; swatch: string | null };
 export type ContentItem = {
   code: string; collection: string; room: 'bedroom' | 'living' | 'dining' | 'other'; category: string; name: string;
@@ -67,9 +67,10 @@ export const srcsetOf = (src: string | null | undefined, format: Format = 'webp'
 
 // The width a landing page hero picture is drawn at, for its sizes (HeroSlideshow and the preload in index.astro use
 // the same, so the preloaded file is the one shown): whole (contain) in a hero as tall as the screen under the 81 px
-// header, so the screen's width or 16:9 of that height, whichever is less. The phone picture fills the screen's width.
+// header, so the screen's width or 16:9 of that height, whichever is less. On an upright screen a
+// phone picture is 9:16 in the same height.
 export const HERO_SIZES = 'min(100vw, calc((100svh - 81px) * 1.7778))';
-export const HERO_PORTRAIT_SIZES = '100vw';
+export const HERO_PORTRAIT_SIZES = 'min(100vw, calc((100svh - 81px) * 0.5625))';
 
 // The 9:16 phone picture of a landing page hero: srcset per format (null when it has none)
 export const portraitOf = (src: string | null | undefined): Partial<Record<Format, string>> | null => {

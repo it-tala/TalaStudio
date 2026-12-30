@@ -5,8 +5,7 @@ import { getCollection } from 'astro:content';
 import { getCollections, imageUrl } from '../lib/supabase';
 import { story } from '../data/story';
 import { edgeBackground, photoRatio } from '../lib/edge';
-import { content, pictureId, srcsetOf, avifHashes, HERO_SIZES } from '../lib/content';
-import { focusOf } from '../data/hero-focus.mjs';
+import { content, pictureId, srcsetOf, portraitOf, avifHashes, HERO_SIZES, HERO_PORTRAIT_SIZES } from '../lib/content';
 import { motionOf } from '../data/hero-motion.mjs';
 import Picture from '../components/Picture.astro';
 import { showSection } from '../data/sections';
@@ -23,7 +22,7 @@ const roomOrder = ['bedroom', 'living', 'dining', 'other'];
 const roomLabel = (r: string) => (r === 'other' ? 'Collection' : `${r[0].toUpperCase()}${r.slice(1)} collection`);
 // Hero: one slide per room that has a real room shot (LP 1 LINK), rooms of the same collection side by side
 // (Doheny bedroom, then Doheny living); a room that only borrows a product photo as its cover is skipped.
-// Each shows whole on a landscape screen; where the phone picture is cut comes from src/data/hero-focus.mjs (focus).
+// Each shows whole, never cut; an upright screen gets the room's own phone picture when the team uploaded one.
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const withRoomShot = all.filter((c) => c.hero_is_room);
 const nameOrder = [...new Set(withRoomShot.map((c) => c.name))];
@@ -48,7 +47,6 @@ const heroSlides = await Promise.all([...withRoomShot].sort((x, y) => heroRank(x
     edge: await edgeBackground(imageUrl(c.hero_image_path)!, 1),
     // The picture's own edge colours, shown in the cover until the picture is drawn
     band: await edgeBackground(imageUrl(c.hero_image_path)!, 16 / 9),
-    focus: focusOf(`${slugify(c.name)}/${c.room}`),
     // Motion video played first, then the photo (src/data/hero-motion.mjs, VIDEO MOTION in the tracker)
     // (a room released in the workspace: the video of its release)
     motion: content.motion && `${slugify(c.name)}/${c.room}` in content.motion ? content.motion[`${slugify(c.name)}/${c.room}`] : motionOf(`${slugify(c.name)}/${c.room}`),
@@ -58,6 +56,7 @@ const heroSlides = await Promise.all([...withRoomShot].sort((x, y) => heroRank(x
 // <picture> in HeroSlideshow, so the browser takes the preloaded file and fetches nothing twice.
 const first = heroSlides[0]?.src;
 const firstAvif = first ? srcsetOf(first, 'avif') : undefined;
+const firstPhone = portraitOf(first)?.avif;
 // One panel per collection room, grouped as on the collections page: each collection in list order (Doheny first),
 // inside it bedroom → living → dining. Only one panel shows at a time; the arrows under its items switch rooms.
 // Rooms without any item are left out.
@@ -122,10 +121,11 @@ const materials = [
   description="TalaStudio designs bedroom, living and dining furniture in Jepara, Indonesia and sells it by the container to retailers, buying groups and distributors."
 >
   <Fragment slot="head">
-    {firstAvif && <link rel="preload" as="image" type="image/avif" imagesrcset={firstAvif} imagesizes={HERO_SIZES} fetchpriority="high" />}
+    {firstPhone && <link rel="preload" as="image" type="image/avif" media="(orientation: portrait)" imagesrcset={firstPhone} imagesizes={HERO_PORTRAIT_SIZES} fetchpriority="high" />}
+    {firstAvif && <link rel="preload" as="image" type="image/avif" media={firstPhone && '(orientation: landscape)'} imagesrcset={firstAvif} imagesizes={HERO_SIZES} fetchpriority="high" />}
   </Fragment>
   <!-- 1. Hero -->
-  <section class="hero-full">
+  <section class:list={['hero-full', { 'has-phone': heroSlides.some((s) => portraitOf(s.src)) }]}>
     <HeroSlideshow slides={heroSlides} />
     <div class="inner">
       <p class="eyebrow">Jepara, Indonesia</p>

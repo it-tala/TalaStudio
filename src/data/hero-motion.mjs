@@ -1,6 +1,6 @@
 // Landing hero motion video (14 Dec 2026): each collection room's cover first plays its motion shot, then fades into its
 // hero photo (LP 1 LINK). Source: the VIDEO MOTION column of the WEBSITE TRACKER, on the room's hero row (the same row
-// as its LP 1 LINK). Keys as in hero-focus.mjs: `<collection slug>/<room>`.
+// as its LP 1 LINK). Keys: `<collection slug>/<room>`.
 //
 // The Drive files are shared with talaliving.com only, so the build cannot fetch them; they are copied by hand into
 // public/motion/ as web versions: H.264, no sound, faststart, each at its own frame rate (24, 30 or 60 fps; no

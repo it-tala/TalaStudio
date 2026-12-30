@@ -9,8 +9,9 @@
 //
 // Each cover is a <picture> in a hero as tall as the screen under the header: on a landscape screen the 16:9 master shown
 // whole (object-fit: contain, user 13 Nov 2026 evening), with a blurred copy of itself filling the space beside it (.fill,
-// the same <picture> again, so the same file); on a phone or any upright screen the 9:16 phone picture (cut from the
-// master by the content pipeline, or the team's own from LP 1 MOBILE LINK) filling it. AVIF first, WebP for the rest.
+// the same <picture> again, so the same file); on a phone or any upright screen the room's own 9:16 phone
+// picture, uploaded by the team (never a cut of the master), in a taller hero (.has-phone); a room without one shows its
+// whole 16:9 master there. AVIF first, WebP for the rest.
 // sizes is the width the picture is drawn at (the screen's width, or 16:9 of the hero's height when that is less), so
 // the browser fetches no larger a file than it shows. index.astro preloads the first cover with the same sizes.
 // The first cover is a normal high-priority picture, preloaded from the page head (index.astro), so it is fetched once,
@@ -21,10 +22,10 @@
 // first, over its photo, and stops on its last frame; once the cover is left the photo takes its place (16 Dec 2026). The first cover shows the video's first frame
 // (poster) from the start and plays as soon as the video can; the others fetch their video with their photo and are
 // only switched in once it can play (given up after 4 s: the photo is shown as before). Each video plays once per visit.
-import { srcsetOf, HERO_SIZES } from '../lib/content';
+import { srcsetOf, portraitOf, HERO_SIZES, HERO_PORTRAIT_SIZES } from '../lib/content';
 interface Props {
   slides: { src: string; label: string; name: string; href: string; room: string; text: string; edge?: string | null; band?: string | null;
-    focus?: { portrait?: number }; motion?: { video: string; poster: string | null } | null }[];
+    motion?: { video: string; poster: string | null } | null }[];
 }
 const { slides } = Astro.props;
 // The first cover's sources are live; the others wait in data-srcset until the script loads them
@@ -34,11 +35,13 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
 {slides.map((s, i) => {
   const avif = srcsetOf(s.src, 'avif');
   const webp = srcsetOf(s.src, 'webp');
-  // Every screen shows the whole 16:9 picture (the 9:16 phone cut is no longer used here)
+  const phone = portraitOf(s.src);
   const style = s.band ? `--band:${s.band}` : undefined;
   // The same <picture> twice: the blurred fill behind, the picture itself in front (one file, fetched once)
   const pic = (front: boolean) => (
     <picture>
+      {phone?.avif && <source media="(orientation: portrait)" type="image/avif" sizes={HERO_PORTRAIT_SIZES} {...set(i, phone.avif)} />}
+      {phone?.webp && <source media="(orientation: portrait)" type="image/webp" sizes={HERO_PORTRAIT_SIZES} {...set(i, phone.webp)} />}
       {avif && <source type="image/avif" sizes={HERO_SIZES} {...set(i, avif)} />}
       <img
         {...(i === 0 ? { src: s.src } : { 'data-src': s.src })}
@@ -54,7 +57,7 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
   );
   return (
     <a
-      class:list={['media', 'slide', { on: i === 0, 'has-clip': !!s.motion, 'clip-first': i === 0 && !!s.motion }]}
+      class:list={['media', 'slide', { on: i === 0, 'has-clip': !!s.motion, 'clip-first': i === 0 && !!s.motion, phone: !!phone }]}
       href={s.href}
       aria-label={`${s.name}: ${s.label}`}
       aria-hidden={i === 0 ? undefined : 'true'}
@@ -97,10 +100,13 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
     // A cover's sources go live (the <source>s first, so the <img> picks among them), and it is only switched in once
     // its picture is decoded, so it never fades in half-drawn
     const ready = new Map<HTMLElement, Promise<void>>();
+    // The video is made from the 16:9 picture: an upright screen that shows the room's phone picture goes without it
+    const upright = matchMedia('(orientation: portrait)');
+    const noClip = (s: HTMLElement) => !clipsOn() || (upright.matches && s.classList.contains('phone'));
     // A cover's motion video starts loading; resolves once it can play through (or has failed, or after 4 s)
     const clipReady = (s: HTMLElement) => {
       const v = s.querySelector<HTMLVideoElement>('video.motion');
-      if (!v || !clipsOn()) return Promise.resolve();
+      if (!v || noClip(s)) return Promise.resolve();
       if (v.dataset.src) {
         if (v.dataset.poster) { v.poster = v.dataset.poster; delete v.dataset.poster; }
         v.src = v.dataset.src; delete v.dataset.src; v.preload = 'auto'; v.load();
@@ -120,7 +126,7 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
     const SLIDE_FADE = 1600; // the slides' crossfade in motion.css (1.5 s), plus a little
     const playClip = (s: HTMLElement) => {
       const v = s.querySelector<HTMLVideoElement>('video.motion');
-      if (!v || played.has(s) || !v.src || v.readyState < 2 || !clipsOn()) { s.classList.remove('clip-first'); return; }
+      if (!v || played.has(s) || !v.src || v.readyState < 2 || noClip(s)) { s.classList.remove('clip-first'); return; }
       played.add(s);
       const off = () => { s.classList.remove('playing', 'clip-first'); v.pause(); };
       v.currentTime = 0;
@@ -160,7 +166,7 @@ const set = (i: number, v: string | undefined) => (!v ? {} : i === 0 ? { srcset:
     slides.forEach((s, i) => { if (i > 0) preload(`hero:${i}`, 'hero', i <= 4 || i === slides.length - 1 ? 0 : 3, () => load(s)); });
     // The first cover: its video loads at once and plays when it can (its poster is on show meanwhile)
     if (slides[0]?.classList.contains('clip-first')) {
-      if (!clipsOn()) slides[0].classList.remove('clip-first');
+      if (noClip(slides[0])) slides[0].classList.remove('clip-first');
       else clipReady(slides[0]).then(() => { if (slides[0].classList.contains('on')) playClip(slides[0]); else slides[0].classList.remove('clip-first'); });
     }
     if (slides.length < 2) return;
