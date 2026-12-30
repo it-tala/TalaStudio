@@ -70,6 +70,8 @@ for (const [code, marks] of Object.entries(sets)) {
 }
 const total = jobs.length;
 let bytes = 0;
+const size = {}; // code -> bytes at [480, 1440]
+const codeOf = new Map(Object.entries(sets).flatMap(([c, ms]) => ms.map((m) => [m, c])));
 await Promise.all(Array.from({ length: 24 }, async () => {
   for (let j; (j = jobs.shift());) {
     const [mark, w] = j;
@@ -78,6 +80,7 @@ await Promise.all(Array.from({ length: 24 }, async () => {
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, `${w}.webp`), data);
     bytes += data.length;
+    (size[codeOf.get(mark)] ??= [0, 0])[WIDTHS.indexOf(w)] += data.length;
   }
 }));
 if (!has.size) { console.error('preview-3d: no 3D view could be added.'); process.exit(1); }
@@ -85,6 +88,20 @@ content.spinBase = '/m/3d';
 writeFileSync(file, JSON.stringify(content, null, 1));
 // Pictures cached as on media.talastudio.net; nothing of the preview in search engines
 writeFileSync(join(process.cwd(), 'public', '_headers'), '/*\n  X-Robots-Tag: noindex, nofollow\n/m/3d/*\n  Cache-Control: public, max-age=31536000, immutable\n');
+
+// A plain list for the team at /3d-list.html: which items have the 3D view, and how much a visitor downloads for it
+// Skipped for now (owner, 30 Dec 2026): mirrors, sofas, arm chairs and beds; the 3D work is on case goods first
+const skipped = (i) => /mirror|sofa|arm ?chair|\bbed\b/i.test(i.name);
+const text = (v) => String(v).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+const mb = (n) => `${(n / 1e6).toFixed(2)} MB`;
+const all = [...content.items].sort((a, b) => a.code.localeCompare(b.code));
+const list = (title, items, row) => `<h2>${title} (${items.length})</h2><table>${items.map((i) => `<tr><td>${text(i.code)}</td><td>${text(i.collection)}</td><td>${text(i.name)}</td>${row ? row(i) : ''}</tr>`).join('')}</table>`;
+writeFileSync(join(process.cwd(), 'public', '3d-list.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex, nofollow"><title>3D views in this preview</title>
+<style>body{font:16px/1.5 Inter,system-ui,sans-serif;max-width:720px;margin:32px auto;padding:0 16px;color:#26221e}h1{font-size:24px}h2{font-size:18px;margin-top:32px}table{border-collapse:collapse;width:100%}td{border-top:1px solid #ddd;padding:6px 8px 6px 0}</style>
+<h1>3D views in this preview</h1>
+${list('Without a 3D view yet', all.filter((i) => !i.spin && !skipped(i)))}
+${list('With a 3D view: pictures, small set, sharp set', all.filter((i) => i.spin), (i) => `<td>${i.spin.length}</td><td>${mb(size[i.code][0])}</td><td>${mb(size[i.code][1])}</td>`)}
+${list('Skipped for now: mirrors, sofas, arm chairs, beds', all.filter((i) => !i.spin && skipped(i)))}</html>`);
 
 console.log(`preview-3d: ${has.size} 3D views, ${total} files, ${(bytes / 1e6).toFixed(1)} MB, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 if (missing.length) console.log(`  left off: ${missing.join(', ')}`);
