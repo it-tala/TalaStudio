@@ -1,0 +1,29 @@
+---
+// The QC app for the tablets: checks on the running production. Not linked anywhere, not in the sitemap, not tracked.
+// A tablet is allowed once in the TalaStudio workspace (QC, Tablets), then a QC person signs in with a PIN. Guide: docs/qc-app.md
+import '../qc/app.css';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#f8f8f8" />
+    <title>TalaStudio QC</title>
+    <link rel="icon" href="/favicon.ico?v=2" sizes="any" />
+    <link rel="manifest" href="/qc/app.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="toast" role="status"></div>
+    <noscript>The QC app needs JavaScript.</noscript>
+    <script>
+      import '../qc/main.ts';
+    </script>
+  </body>
+</html>
