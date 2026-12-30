@@ -35,7 +35,7 @@ The whole setup in order, with the deploy hooks: `docs/website-connection.md` in
 
 - One bucket, `talastudio-media`, shared with the workspace. The workspace's converter (office PC) uses the same recipe and the same
   names, so a released picture is normally there already and is not converted again. Change a recipe in both places or not at all.
-- A 3D view is 31 renders in two sizes, 480 and 1440 px (about 2.6 MB per set). The page loads the small ones first, then the sharp ones, and only when
+- A 3D view is 31 renders (61 for a half turn) in two sizes, 480 and 1440 px (about 2.6 MB per set). The page loads the small ones first, then the sharp ones, and only when
   a visitor opens the view. A build converts missing sets for at most `SPIN_MINUTES` (8); a set that does not fit is left out and reported,
   and the next build goes on with it.
 - Hero videos are copied as they are to `video/<hash>.mp4`.

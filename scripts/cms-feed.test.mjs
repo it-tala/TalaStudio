@@ -118,7 +118,7 @@ test('a 3D view: 31 renders in turning order, one with a missing render is left 
   const c = content(dir);
   assert.deepEqual(by(c.items, 'NW-101').spin, FRAMES.map((_, i) => hashOf(PNG[`frame-${i}.png`], 'spin-v1')));
   assert.equal(by(c.items, 'NW-102').spin, undefined);
-  assert.match(r.stdout, /NW-102: its 3D view does not have 31 renders/);
+  assert.match(r.stdout, /NW-102: its 3D view does not have 31 or 61 renders/);
   for (const w of [480, 1440]) assert.ok(existsSync(join(dir, 'public', 'media', 'img', by(c.items, 'NW-101').spin[0], `${w}.webp`)));
 }));
 
