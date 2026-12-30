@@ -60,9 +60,9 @@ const AVIF_HERO = { quality: 80, effort: 6, chromaSubsampling: '4:4:4', bitdepth
 const AVIF_PHOTO = { quality: 68, effort: 6, chromaSubsampling: '4:4:4', bitdepth: 8 };
 const WEBP = { quality: 90, smartSubsample: true, effort: 5 };
 const TYPE = { avif: 'image/avif', webp: 'image/webp', mp4: 'video/mp4' };
-// A 3D view: every render at two widths, WebP only, since 31 of them turn as one picture. The workspace converts uploads the
+// A 3D view: every render at two widths, WebP only, since 31 (a quarter turn) or 61 (a half turn) of them turn as one picture. The workspace converts uploads the
 // same way (app/src/sync/pictures.ts in talastudio-supabase): change encoding, widths and quality in both places together.
-const SPIN = { encoding: 'spin-v1', widths: [480, 1440], frames: 31 };
+const SPIN = { encoding: 'spin-v1', widths: [480, 1440], frames: [31, 61] };
 
 if (args.has('--if-missing') && existsSync(OUT)) process.exit(0);
 
@@ -531,7 +531,7 @@ async function frameHash(l) {
 }
 for (const it of cms.items) {
   if (!it.spin.length) continue;
-  if (it.spin.length !== SPIN.frames || it.spin.some((l) => !l?.startsWith('frame:'))) { problems.push(`${it.code}: its 3D view does not have ${SPIN.frames} renders, left off`); continue; }
+  if (!SPIN.frames.includes(it.spin.length) || it.spin.some((l) => !l?.startsWith('frame:'))) { problems.push(`${it.code}: its 3D view does not have ${SPIN.frames.join(' or ')} renders, left off`); continue; }
   if (it.spin.some((l) => !frames[l]) && Date.now() > spinEnd) { problems.push(`${it.code}: its 3D view waits for the next build (time)`); continue; }
   try { spinOf.set(it.code, await pool(it.spin, 6, frameHash)); } catch (e) { problems.push(`${it.code}: 3D view left off (${e.message})`); }
 }

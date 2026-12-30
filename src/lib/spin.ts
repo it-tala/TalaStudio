@@ -1,4 +1,4 @@
-// A 3D view in the picture viewer: the 31 renders of one item in one frame, turned by dragging sideways (mouse or finger)
+// A 3D view in the picture viewer: the 31 renders of one item (61 for a half turn) in one frame, turned by dragging sideways (mouse or finger)
 // or with the slider under it (keyboard). Every render exists at 480 and 1440 px. The small ones come first (about 10 KB
 // each, so the whole turn works after a moment, also far from the bucket), then the large ones replace them, from the
 // middle outwards. Nothing is loaded before the slide is opened; with "save data" on, only the small ones are.
@@ -46,7 +46,7 @@ export function spinView(bases: string[], name: string): Spin {
     canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
   };
   const say = () => {
-    const deg = Math.round((at - mid) * (90 / (n - 1)));
+    const deg = (at - mid) * 3; // one render every 3 degrees
     slider.setAttribute('aria-valuetext', deg === 0 ? 'front' : `${Math.abs(deg)}° to the ${deg < 0 ? 'right' : 'left'}`);
   };
   const turn = (i: number) => {
