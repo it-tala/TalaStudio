@@ -22,7 +22,7 @@ export function itemSpec(collection: string, room: string, item: string, folder?
     size: hit.size ? `W ${w} × D ${d} × H ${h} mm` : null,
     sizeIn: hit.size ? `W ${inch(w)} × D ${inch(d)} × H ${inch(h)} in` : null,
     description: hit.description, specification: hit.specification, finishes: hit.finishes, handle: hit.handle,
-    spin: hit.spin?.map((h) => `${content.base}/img/${h}/`) ?? null,
+    spin: hit.spin?.map((h) => `${content.spinBase ?? `${content.base}/img`}/${h}/`) ?? null,
   };
 }
 

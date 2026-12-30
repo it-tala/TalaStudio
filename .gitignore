@@ -8,5 +8,9 @@ dist
 src/data/content.json
 public/media/
 
+# Written by the 3D preview build (scripts/preview-3d.mjs)
+public/m/
+public/_headers
+
 # Written by a preview build: the bucket files behind the stand-in names (never published)
 preview/names.json

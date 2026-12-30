@@ -26,7 +26,7 @@ export type ContentItem = {
 export type FeedRoom = { slug: string; name: string; room: ContentItem['room']; description: string | null };
 export type Motion = { video: string; poster: string | null };
 export type Content = {
-  generatedAt: string | null; base: string; assets: Record<string, Asset>;
+  generatedAt: string | null; base: string; spinBase?: string; assets: Record<string, Asset>;
   items: ContentItem[]; heroes: Record<string, string>; portraits?: Record<string, Portrait>;
   rooms?: FeedRoom[]; motion?: Record<string, Motion | null>;
 };
