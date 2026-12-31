@@ -1,0 +1,163 @@
+---
+// The pop-up behind every "Add" button (data-add="<item code>"): finish, fabric, quantity, what the minimum is and why,
+// and how full the container gets. Filled in from /shop-catalog.json.
+import { rules, fabrics } from '../../data/shop';
+---
+<style>
+  .in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .photo { background: #ecebe6; padding: 16px; align-content: start; display: grid; gap: 12px; }
+  .photo img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .thumbs :global(button) { width: 72px; padding: 2px; border: 2px solid transparent; border-radius: 4px; background: none; cursor: pointer; }
+  .thumbs :global(button[aria-pressed='true']) { border-color: var(--nw-blue); }
+  .thumbs :global(img) { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; display: block; }
+  .form { padding: clamp(20px, 3vw, 32px); display: grid; gap: 18px; align-content: start; }
+  .form h2 { font-size: 2rem; padding-right: 40px; }
+  fieldset { border: 0; padding: 0; min-width: 0; }
+  legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
+  legend span { font-weight: 400; color: var(--nw-soft); }
+  .sw { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sw :global(label) { position: relative; width: 48px; height: 48px; border-radius: 4px; border: 1px solid rgb(38 34 30 / .4); cursor: pointer; }
+  .sw :global(input) { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .sw :global(label:has(:checked)) { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--nw-blue); }
+  .sw :global(label:has(:focus-visible)) { outline: 3px solid #d98a2b; outline-offset: 7px; }
+  .fill { font-size: .88rem; }
+  .meter { height: 10px; border-radius: 5px; background: #e3e4df; overflow: hidden; margin-bottom: 8px; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--nw-blue); transition: width .3s; }
+  .ok { color: var(--nw-pale-ink); background: var(--nw-pale); border-radius: 4px; padding: 8px 12px; font-size: .86rem; font-weight: 600; }
+  .done { padding: clamp(24px, 4vw, 44px); display: grid; gap: 14px; justify-items: start; }
+  .done .row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+  @media (max-width: 760px) { .in { grid-template-columns: minmax(0, 1fr); } .done .row, .done .nb { width: 100%; } }
+</style>
+<dialog class="sheet" id="add" closedby="any" aria-labelledby="add-name">
+  <button type="button" class="close" aria-label="Close">×</button>
+  <div class="in">
+    <div class="photo"><img alt="" width="1200" height="900" /><div class="thumbs"></div></div>
+    <form class="form">
+      <div><h2 id="add-name"></h2><p class="nw-soft" data-sub></p></div>
+      <p data-note class="nw-small nw-soft"></p>
+      <fieldset data-woods><legend>Wood finish <span></span></legend><div class="sw"></div></fieldset>
+      <fieldset data-fabrics><legend>Fabric <span></span></legend><div class="sw">
+        {fabrics.map((f, i) => <label title={f.name} style={`background:${f.color}`}><input type="radio" name="fabric" value={f.name} aria-label={f.name} checked={i === 0} /></label>)}
+      </div></fieldset>
+      <div role="group" aria-labelledby="add-q"><p id="add-q" style="font-weight:600;margin-bottom:8px">Quantity</p>
+        <div class="qty"><button type="button" data-step="-1" aria-label="One less">−</button><input type="number" inputmode="numeric" min="1" max="999" value="20" aria-label="Quantity" /><button type="button" data-step="1" aria-label="One more">+</button></div>
+      </div>
+      <div aria-live="polite" data-min></div>
+      <div class="fill" aria-live="polite"><div class="meter" aria-hidden="true"><i></i></div><p data-fill></p></div>
+      <button class="nb" type="submit" data-go>Add to container</button>
+      <p class="nw-small nw-soft">You can change everything later.</p>
+    </form>
+  </div>
+  <div class="done" hidden>
+    <h2 tabindex="-1">Added to your container</h2>
+    <p data-added></p>
+    <div class="row"><a class="nb" href="/container">View my container</a><button type="button" class="nb line" data-more>Continue exploring</button></div>
+  </div>
+</dialog>
+<template id="add-low"><div class="notice with-bot"><img src="/bot/bot-think.svg" alt="" width="44" height="44" /><div>
+  <strong data-t></strong>
+  <details><summary style="cursor:pointer;min-height:36px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:4px">Why {rules.minimum}?</summary><p>{rules.minimumReason}</p></details>
+  <div class="row"><button type="button" class="nb small" data-fix></button></div>
+  {!rules.minimumConfirmed && <p class="nw-small" style="margin-top:8px">Example: this minimum and its reason are placeholders until TalaStudio confirms them.</p>}
+</div></div></template>
+<script>
+  import { catalog, cart, add, plan, filled, inRun, count, pieces, mm, type Plan } from '../../lib/shop/client';
+  import { rules, boxes } from '../../data/shop';
+  import type { Piece } from '../../lib/shop/catalog';
+  const dlg = document.querySelector<HTMLDialogElement>('#add')!;
+  const $ = <T extends HTMLElement>(q: string) => dlg.querySelector<T>(q)!;
+  const form = $<HTMLFormElement>('form'), num = $<HTMLInputElement>('.qty input'), big = $<HTMLImageElement>('.photo img');
+  let p: Piece | null = null, turn = 0, timer = 0;
+  const wood = () => form.querySelector<HTMLInputElement>('[name=wood]:checked')?.value ?? '';
+  const fabric = () => (p?.fabric ? form.querySelector<HTMLInputElement>('[name=fabric]:checked')?.value ?? null : null);
+  const qty = () => Math.max(1, Math.min(999, Math.round(Number(num.value)) || 1));
+  const line = () => ({ code: p!.code, wood: wood(), fabric: fabric(), qty: qty() });
+
+  // The minimum: together with what is already in the container in the same finish
+  const minimum = () => {
+    const box = $('[data-min]'), l = line(), total = inRun(cart().lines, l) + l.qty;
+    box.replaceChildren();
+    if (!rules.minimum) return;
+    if (total >= rules.minimum) { const ok = document.createElement('p'); ok.className = 'ok'; ok.textContent = `Minimum of ${rules.minimum} reached`; box.append(ok); return; }
+    const t = document.querySelector<HTMLTemplateElement>('#add-low')!.content.cloneNode(true) as DocumentFragment, need = rules.minimum - total;
+    t.querySelector('[data-t]')!.textContent = `${total} of ${rules.minimum}. Add ${need} more to reach the minimum for one piece in one finish.`;
+    const fix = t.querySelector<HTMLButtonElement>('[data-fix]')!;
+    fix.textContent = `Make it ${l.qty + need}`;
+    fix.onclick = () => { num.value = String(l.qty + need); change(); num.focus(); };
+    box.append(t);
+  };
+  // How full the container gets, worked out in the background
+  const fill = async () => {
+    const mine = ++turn, text = $('[data-fill]'), bar = $('.meter i'), c = cart();
+    if (!p!.cartons) { text.textContent = 'The size of this piece is being confirmed. We place it in the loading plan with your quote.'; bar.style.width = '0'; return; }
+    text.textContent = 'Placing the cartons…';
+    try {
+      const [now, then]: Plan[] = await Promise.all([plan(c.lines, c.box), plan([...c.lines, line()], c.box)]);
+      if (mine !== turn) return;
+      const last = (x: Plan) => x.loads[x.loads.length - 1], a = filled(last(now), c.box), b = filled(last(then), c.box), name = boxes.find((x) => x.id === c.box)!.name;
+      bar.style.width = `${b}%`;
+      const n = qty();
+      text.textContent = then.rest.length ? 'This is more than five containers. Write to us and we plan it with you.'
+        : then.loads.length > Math.max(1, now.loads.length) ? `Your list now fills ${then.loads.length} containers of ${name}.`
+        : `${n === 1 ? 'It fits' : `All ${n} fit`}. ${then.loads.length > 1 ? `Container ${then.loads.length}` : 'Your container'} goes from ${a}% to about ${b}% of its length (${name}).`;
+    } catch { if (mine === turn) text.textContent = 'The space check needs a connection. You can still add the piece.'; }
+  };
+  const change = () => {
+    $('[data-woods] legend span').textContent = wood();
+    $('[data-fabrics] legend span').textContent = fabric() ?? '';
+    $('[data-go]').textContent = `Add ${qty()} to container`;
+    minimum();
+    clearTimeout(timer);
+    timer = window.setTimeout(fill, 200);
+  };
+  const open = async (code: string) => {
+    try { p = (await catalog()).get(code) ?? null; } catch { p = null; }
+    if (!p) { location.reload(); return; }
+    $('.in').hidden = false; $('.done').hidden = true;
+    $('#add-name').textContent = p.name;
+    $('[data-sub]').textContent = `${p.collection} ${p.no}, ${mm(p.size)}`;
+    $('[data-note]').textContent = p.note ?? '';
+    const show = (i: number) => { big.src = p!.pics[i]; big.alt = `${p!.collection} ${p!.name}`; dlg.querySelectorAll('.thumbs button').forEach((b, n) => b.setAttribute('aria-pressed', String(n === i))); };
+    $('.thumbs').replaceChildren(...(p.pics.length > 1 ? p.pics : []).map((src, i) => {
+      const b = document.createElement('button'), im = new Image();
+      b.type = 'button'; b.setAttribute('aria-label', `Picture ${i + 1}`); im.alt = ''; im.src = src; b.append(im); b.onclick = () => show(i);
+      return b;
+    }));
+    show(0);
+    $('[data-woods] .sw').replaceChildren(...p.woods.map((w, i) => {
+      const l = document.createElement('label'), r = document.createElement('input');
+      l.title = w.name; l.style.background = w.css;
+      Object.assign(r, { type: 'radio', name: 'wood', value: w.name, checked: i === 0, ariaLabel: w.name });
+      l.append(r);
+      return l;
+    }));
+    $('[data-fabrics]').hidden = !p.fabric;
+    num.value = String(rules.minimum || 10);
+    change();
+    dlg.showModal();
+    dlg.scrollTop = 0;
+  };
+  document.addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLElement>('[data-add]'); if (b) { e.preventDefault(); open(b.dataset.add!); } });
+  form.addEventListener('input', change);
+  form.addEventListener('click', (e) => { const s = (e.target as Element).closest<HTMLElement>('[data-step]'); if (s) { num.value = String(Math.max(1, Math.min(999, qty() + Number(s.dataset.step)))); change(); } });
+  num.addEventListener('blur', () => { num.value = String(qty()); });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const l = line();
+    turn++; clearTimeout(timer);
+    add(l);
+    $('.in').hidden = true; $('.done').hidden = false;
+    $('[data-added]').textContent = `${l.qty} × ${p!.collection} ${p!.name}, ${[l.wood, l.fabric].filter(Boolean).join(', ')}. ${pieces(count())} in your container.`;
+    dlg.scrollTop = 0;
+    $('.done h2').focus();
+  });
+  $('.close').addEventListener('click', () => dlg.close());
+  $('[data-more]').addEventListener('click', () => dlg.close());
+  // Browsers without closedby (Safari): a click beside the pop-up closes it
+  if (!('closedBy' in HTMLDialogElement.prototype)) dlg.addEventListener('click', (e) => {
+    if (e.target !== dlg) return;
+    const r = dlg.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
+  });
+</script>

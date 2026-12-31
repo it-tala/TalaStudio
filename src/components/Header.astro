@@ -1,53 +1,71 @@
 ---
 import { pageOn } from '../data/sections';
 const nav = [
+  ['Collections', '/collections'],
+  ['How to buy', '/#how-to-buy'],
   ['How we work', '/how-we-work'],
   ['Who we are', '/who-we-are'],
-  ['The Studio', '/the-studio'],
-  ['How a container works', '/how-a-container-works'],
-  ['Partner with us', '/partner-with-us'],
   ['Contact', '/contact'],
 ].filter(([, href]) => pageOn(href));
+const here = (href: string) => (Astro.url.pathname.replace(/\/$/, '').startsWith(href) ? 'page' : undefined);
 ---
 <style>
-  header { border-bottom: 1px solid var(--line); background: var(--bg); position: sticky; top: 0; z-index: 10; }
-  /* Full width with a side gutter that grows with the screen, so logo and menu sit out towards the edges */
-  .bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; height: 4.5rem; padding-inline: clamp(20px, 4vw, 72px); }
-  /* The TS mark is a mask, so it takes the logo brown here and the text colour on the dark palette */
-  .logo { display: flex; align-items: center; gap: .7rem; color: #584538; font: 500 1.35rem 'Cormorant Garamond', Georgia, serif; text-transform: uppercase; letter-spacing: .16em; text-decoration: none; }
-  .logo i { width: 2.6rem; aspect-ratio: 412 / 398; background: currentColor; -webkit-mask: url(/logo-mark.png) center / contain no-repeat; mask: url(/logo-mark.png) center / contain no-repeat; }
-  :global([data-theme='charcoal']) .logo { color: var(--text); }
-  nav { display: none; gap: clamp(1.6rem, 2.4vw, 3rem); font-size: .85rem; letter-spacing: .1em; text-transform: uppercase; }
-  nav a { text-decoration: none; color: var(--text-soft); }
-  nav a:hover { color: var(--text); }
-
-  /* Mobile: logo + three-line menu button only */
-  details { position: static; }
-  summary { list-style: none; cursor: pointer; width: 2.75rem; height: 2.75rem; display: grid; place-content: center; gap: 5px; }
+  .nh { position: relative; z-index: 10; background: #fff; border-bottom: 1px solid var(--nw-line); color: var(--nw-ink); font: 500 .92rem/1.3 var(--nw-sans); }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px 28px; min-height: 72px; padding-inline: var(--nw-gutter); }
+  /* The TS mark is a mask, so it takes the logo brown */
+  .logo { display: flex; align-items: center; gap: 10px; min-height: 44px; color: #584538; font: 500 1.22rem 'Cormorant Garamond', Georgia, serif; text-transform: uppercase; letter-spacing: .14em; text-decoration: none; }
+  .logo i { width: 36px; aspect-ratio: 412 / 398; background: currentColor; mask: url(/logo-mark.png) center / contain no-repeat; }
+  nav, .side { display: none; align-items: center; gap: 4px clamp(18px, 2vw, 30px); }
+  nav a, .side > a:first-child { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; white-space: nowrap; }
+  nav a:hover, .side > a:first-child:hover, nav a[aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
+  .phone { display: flex; align-items: center; gap: 6px; }
+  .phone .nb { padding-inline: 12px; white-space: nowrap; }
+  summary { list-style: none; cursor: pointer; width: 48px; height: 48px; display: grid; place-content: center; gap: 6px; }
   summary::-webkit-details-marker { display: none; }
-  summary span { display: block; width: 24px; height: 2px; background: var(--text); transition: transform .2s ease, opacity .2s ease; }
-  details[open] summary span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
-  details[open] summary span:nth-child(2) { opacity: 0; }
-  details[open] summary span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
-  .menu { position: absolute; left: 0; right: 0; top: 100%; background: var(--bg); border-bottom: 1px solid var(--line); padding: 1.25rem 1.25rem 1.75rem; display: grid; gap: 1.1rem; }
-  .menu a { text-decoration: none; font-size: 1rem; letter-spacing: .08em; text-transform: uppercase; }
-
-  @media (min-width: 1000px) {
-    nav { display: flex; }
-    details { display: none; }
-  }
+  summary span { display: block; width: 24px; height: 2px; background: currentColor; }
+  .menu { position: absolute; inset: 100% 0 auto; background: #fff; border-bottom: 1px solid var(--nw-line); padding: 8px var(--nw-gutter) 24px; display: grid; }
+  .menu a:not(.nb) { display: flex; align-items: center; min-height: 52px; border-bottom: 1px solid var(--nw-line); text-decoration: none; font-size: 1.05rem; }
+  .menu .nb { margin-top: 18px; min-height: 56px; }
+  /* A small phone with the container button: the name alone, without the mark */
+  @media (max-width: 480px) { .bar { gap: 8px; } .logo { letter-spacing: .08em; } .bar:has([data-box-short]:not([hidden])) .logo i { display: none; } }
+  @media (min-width: 1080px) { nav, .side { display: flex; } .phone { display: none; } }
 </style>
-<header>
+<header class="nh">
   <div class="bar">
     <a class="logo" href="/" aria-label="TalaStudio home"><i aria-hidden="true"></i>TalaStudio</a>
-    <nav aria-label="Main">
-      {nav.map(([t, h]) => <a href={h}>{t}</a>)}
-    </nav>
-    <details>
-      <summary aria-label="Menu"><span></span><span></span><span></span></summary>
-      <div class="menu">
-        {nav.map(([t, h]) => <a href={h}>{t}</a>)}
-      </div>
-    </details>
+    <nav aria-label="Main">{nav.map(([t, h]) => <a href={h} aria-current={here(h)}>{t}</a>)}</nav>
+    <div class="side">
+      <a href="/login" data-me>Sign in</a>
+      <a class="nb small" href="/collections" data-box>Build my container</a>
+    </div>
+    <div class="phone">
+      <a class="nb small" href="/container" data-box-short hidden></a>
+      <details>
+        <summary aria-label="Menu"><span></span><span></span><span></span></summary>
+        <div class="menu">
+          {nav.map(([t, h]) => <a href={h}>{t}</a>)}
+          <a href="/login" data-me>Sign in</a>
+          <a class="nb" href="/collections" data-box>Build my container</a>
+        </div>
+      </details>
+    </div>
   </div>
 </header>
+<script>
+  import { count, pieces } from '../lib/shop/client';
+  import { account } from '../lib/shop/account';
+  const all = <T extends HTMLElement>(q: string) => document.querySelectorAll<T>(`.nh ${q}`);
+  // With pieces in the container the button leads there; without, it starts with the collections
+  const show = () => {
+    const n = count(), me = account.current();
+    all<HTMLAnchorElement>('[data-box]').forEach((a) => { a.href = n ? '/container' : '/collections'; a.textContent = n ? `Container: ${pieces(n)}` : 'Build my container'; });
+    all<HTMLAnchorElement>('[data-box-short]').forEach((a) => { a.hidden = !n; a.textContent = pieces(n); a.setAttribute('aria-label', `View my container, ${pieces(n)}`); });
+    all<HTMLAnchorElement>('[data-me]').forEach((a) => { a.href = me ? '/account' : '/login'; a.textContent = me ? 'My account' : 'Sign in'; });
+  };
+  show();
+  document.addEventListener('ts-cart', show);
+  window.addEventListener('storage', show);
+  window.addEventListener('pageshow', show);
+  // The phone menu closes when a link in it only moves down the same page
+  document.querySelector('.nh .menu')?.addEventListener('click', (e) => { if ((e.target as Element).closest('a')) (e.currentTarget as Element).closest('details')!.open = false; });
+</script>

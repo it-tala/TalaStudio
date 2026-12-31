@@ -1,0 +1,36 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<style>
+  :global(main) > div { padding-block: 40px 88px; }
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px 32px; margin-bottom: 28px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 20px; align-items: start; }
+  .panel { display: grid; gap: 12px; justify-items: start; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; } dt { color: var(--nw-soft); } dd { margin: 0; overflow-wrap: anywhere; }
+</style>
+<Base title="My account" description="Your container and your orders." look="new">
+  <div class="nw-wrap" data-in hidden>
+    <div class="head"><h1 data-hello>My account</h1><button type="button" class="nb line small" data-out>Sign out</button></div>
+    <div class="grid">
+      <section class="panel"><h2>My container</h2><p data-box></p><a class="nb" href="/container" data-go>View my container</a></section>
+      <section class="panel"><h2>My orders</h2><p>Your first order appears here once you approve its quote: payments, inspection photos and shipping on one page.</p></section>
+      <section class="panel"><h2>My details</h2><dl data-me></dl><p class="nw-small nw-soft">Preview: these details are kept in this browser only.</p></section>
+    </div>
+  </div>
+</Base>
+<script>
+  import { account } from '../lib/shop/account';
+  import { cart, count, pieces, boxOf } from '../lib/shop/client';
+  const $ = <T extends HTMLElement>(q: string) => document.querySelector<T>(`main ${q}`)!;
+  const me = account.current();
+  if (!me) location.replace('/login?next=/account');
+  else {
+    $('[data-in]').hidden = false;
+    if (me.name) $('[data-hello]').textContent = `Hello, ${me.name}`;
+    const n = count();
+    $('[data-box]').textContent = n ? `${pieces(n)}, ${boxOf(cart().box).name}.` : 'Your container is empty.';
+    if (!n) { const a = $<HTMLAnchorElement>('[data-go]'); a.href = '/collections'; a.textContent = 'Build my container'; }
+    for (const [t, v] of [['Email', me.email], ['Company', me.company], ['Country', me.country], ['Business', me.business]]) if (v) { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = t!; b.textContent = v; $('[data-me]').append(a, b); }
+    $('[data-out]').addEventListener('click', () => { account.signOut(); location.href = '/'; });
+  }
+</script>

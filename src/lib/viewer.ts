@@ -95,7 +95,7 @@ function build() {
 function toCollections() {
   const target = document.querySelector('.room-panel:not([hidden]) .feat-card') ?? document.getElementById('collections');
   if (target) target.scrollIntoView({ block: 'start', behavior: still() ? 'auto' : 'smooth' });
-  else location.href = '/#collections';
+  else location.href = '/collections';
 }
 
 function sync(d: HTMLDialogElement) {

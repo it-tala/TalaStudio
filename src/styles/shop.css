@@ -1,0 +1,70 @@
+/* The new look (design canvas, 28 Dec 2026): neutral page, white panels, sea blue for actions, amber for "waiting".
+   Newsreader for headings, Hanken Grotesk for the rest. Pages with it have class "nw" on <body> (Base.astro, look="new");
+   the header and footer have it on every page. Sizes are in rem of the 18 px base in global.css. */
+:root {
+  --nw-page: #f3f4f1; --nw-panel: #fff; --nw-ink: #26221e; --nw-soft: #5d5750; --nw-line: #d5d6d0; --nw-edge: #7c8485;
+  --nw-blue: #17485c; --nw-blue-dark: #0f3443; --nw-pale: #dce8ec; --nw-pale-ink: #123b4b; --nw-amber: #fbe6c8; --nw-amber-ink: #4a2a04;
+  --nw-sans: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif; --nw-serif: Newsreader, Georgia, 'Times New Roman', serif;
+  --nw-gutter: clamp(20px, 4vw, 40px);
+}
+body.nw { background: var(--nw-page); color: var(--nw-ink); font: 400 .95rem/1.5 var(--nw-sans); }
+.nw h1, .nw h2 { font-family: var(--nw-serif); font-weight: 400; letter-spacing: -.02em; line-height: 1.08; text-wrap: balance; }
+.nw h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); }
+.nw h2 { font-size: clamp(1.8rem, 3.4vw, 2.6rem); }
+.nw h3 { font: 600 1.1rem/1.3 var(--nw-sans); letter-spacing: 0; }
+.nw :focus-visible, .nh :focus-visible { outline: 3px solid #d98a2b; outline-offset: 2px; }
+.nw p { text-wrap: pretty; }
+/* The height attribute only reserves the shape; the width decides */
+.nw img { height: auto; }
+.nw [hidden] { display: none !important; }
+.nw-wrap { width: min(1360px, 100% - 2 * var(--nw-gutter)); margin-inline: auto; }
+.nw-soft { color: var(--nw-soft); }
+.nw-small { font-size: .84rem; line-height: 1.45; }
+.nw-num { font-variant-numeric: tabular-nums lining-nums; }
+
+.nb { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 6px 24px; border: 1px solid var(--nw-blue); border-radius: 4px; background: var(--nw-blue); color: #fff; font: 600 .9rem/1.2 var(--nw-sans); text-align: center; text-decoration: none; cursor: pointer; transition: background-color .15s; }
+.nb:hover { background: var(--nw-blue-dark); }
+.nb.line { background: var(--nw-panel); border-color: var(--nw-ink); color: var(--nw-ink); }
+.nb.line:hover { background: #ecece8; }
+.nb.small { min-height: 44px; padding-inline: 18px; }
+.nb.big { min-height: 76px; padding-inline: 40px; font-size: 1.15rem; }
+.nb[aria-disabled='true'], .nb:disabled { opacity: .55; cursor: default; }
+.nw-text { min-height: 44px; padding: 0; border: 0; background: none; color: var(--nw-blue); font: 600 .9rem/1.3 var(--nw-sans); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; display: inline-flex; align-items: center; }
+
+.panel { background: var(--nw-panel); border: 1px solid var(--nw-line); border-radius: 6px; padding: clamp(18px, 2vw, 28px); min-width: 0; }
+.panel h2 { font: 600 1.1rem/1.3 var(--nw-sans); letter-spacing: 0; }
+.notice { background: var(--nw-amber); color: var(--nw-amber-ink); border-radius: 4px; padding: 12px 14px; font-size: .86rem; line-height: 1.45; }
+.notice strong { font-weight: 600; }
+.notice .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.notice.with-bot { display: grid; grid-template-columns: 44px 1fr; gap: 12px; }
+.notice.with-bot > img { width: 44px; height: 44px; }
+
+.field { display: grid; gap: 6px; }
+.field label { font-weight: 600; font-size: .9rem; }
+.field input, .field select, .field textarea { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--nw-edge); border-radius: 4px; background: #fff; color: var(--nw-ink); font: 400 1rem/1.4 var(--nw-sans); }
+.field textarea { min-height: 88px; resize: vertical; }
+.field .error { display: none; color: #97261c; font-size: .84rem; }
+.field :user-invalid { border-color: #97261c; }
+.field :user-invalid ~ .error { display: block; }
+
+/* A quantity: minus, number, plus */
+.qty { display: inline-flex; border: 1px solid var(--nw-edge); border-radius: 4px; background: #fff; overflow: clip; }
+.qty button { width: 44px; min-height: 44px; border: 0; background: none; color: inherit; font: 500 1.2rem/1 var(--nw-sans); cursor: pointer; }
+.qty button:hover { background: #ecece8; }
+.qty input { width: 58px; border: 0; border-inline: 1px solid var(--nw-line); text-align: center; font: 600 1rem/1 var(--nw-sans); color: inherit; background: none; appearance: textfield; font-variant-numeric: tabular-nums; }
+.qty :focus-visible { outline-offset: -3px; }
+.qty input::-webkit-inner-spin-button { appearance: none; }
+
+/* A picture shown whole: its own edge colours fill what its shape leaves free */
+.whole { display: block; width: 100%; object-fit: contain; }
+
+.boxes { display: block; width: 100%; height: auto; font: 600 12px var(--nw-sans); }
+.boxes g { cursor: pointer; }
+.boxes text { pointer-events: none; }
+@media (max-width: 760px) { .boxes text { display: none; } }
+
+dialog.sheet { margin: auto; padding: 0; border: 0; border-radius: 6px; width: min(980px, 100% - 32px); max-height: calc(100dvh / var(--z, 1) - 32px); background: #fff; color: var(--nw-ink); overflow: auto; overscroll-behavior: contain; }
+dialog.sheet::backdrop { background: rgb(38 34 30 / .6); }
+.sheet .close { position: absolute; z-index: 2; top: 10px; right: 10px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #fff; color: var(--nw-ink); font: 400 1.6rem/1 var(--nw-sans); cursor: pointer; }
+@media (max-width: 760px) { dialog.sheet { margin: auto 0 0; width: 100%; max-width: 100%; max-height: 94dvh; border-radius: 12px 12px 0 0; } .nb.big { min-height: 64px; padding-inline: 28px; } }
+@media (prefers-reduced-motion: reduce) { .nb { transition: none; } }
