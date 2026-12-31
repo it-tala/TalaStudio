@@ -1,104 +1,113 @@
 ---
-import Picture from '../../components/Picture.astro';
+// One page per collection, in its own colours: the room pictures, then the pieces of the room on show.
+// The older addresses, one per room (/collections/doheny-living), open the room on the collection's page.
 import Base from '../../layouts/Base.astro';
-import Ph from '../../components/Ph.astro';
-import CtaBand from '../../components/CtaBand.astro';
-import ItemCatalog from '../../components/ItemCatalog.astro';
-import { heroPos } from '../../data/hero-pos';
-import { versioned } from '../../lib/version';
-import { pageOn } from '../../data/sections';
-import { getCollections, getProducts, getProductImages, imageUrl } from '../../lib/supabase';
+import Picture from '../../components/Picture.astro';
+import Stage from '../../components/shop/Stage.astro';
+import AddDialog from '../../components/shop/AddDialog.astro';
+import { groups, roomList, coverOf, type Group } from '../../lib/shop/catalog';
+import { edgeBackground } from '../../lib/edge';
+import { atWidth } from '../../lib/content';
 
 export async function getStaticPaths() {
-  const [collections, products, images] = await Promise.all([getCollections(), getProducts(), getProductImages()]);
-  return collections.map((collection) => {
-    const pieces = products
-      .filter((p) => p.collection_id === collection.id)
-      .map((p) => ({ ...p, image: imageUrl(images.find((i) => i.product_id === p.id)?.image_path) }));
-    return { params: { slug: collection.slug }, props: { collection, pieces } };
-  });
+  const all = await groups();
+  const slugs = new Set(all.map((g) => g.slug));
+  return all.flatMap((g) => [
+    { params: { slug: g.slug }, props: { group: g, to: null } },
+    ...g.rooms.filter((r) => !slugs.has(r.oldSlug)).map((r) => ({ params: { slug: r.oldSlug }, props: { group: g, to: `/collections/${g.slug}#${r.room}` } })),
+  ]);
 }
-
-const { collection, pieces } = Astro.props;
-// Switched off with /collections in src/data/sections.ts: the address opens this room on the home page
-if (!pageOn('/collections')) return Astro.redirect(`/#coll-${collection.slug}`);
-const hero = imageUrl(collection.hero_image_path);
-const fit = heroPos[collection.slug];
-const materials = [...new Set(pieces.flatMap((p) => p.materials ?? []))];
-const finishes = [...new Set(pieces.flatMap((p) => p.finishes ?? []))];
+const { group: g, to } = Astro.props as { group: Group; to: string | null };
+if (to) return Astro.redirect(to);
+const all = await groups();
+const shots = g.rooms.filter((r) => r.hero);
+const slides = shots.map((r) => ({ src: r.hero!, alt: `${g.name}, ${r.label.toLowerCase()}`, band: r.band, motion: r.motion }));
+const bands = new Map(await Promise.all(g.pieces.map(async (p) => [p.code, await edgeBackground(p.thumb)] as const)));
+const size = (s: number[] | null) => (s ? s.join(' × ') : 'Size to confirm');
 ---
-<Base
-  title={collection.name}
-  description={`${collection.name}: a TalaStudio ${collection.room === 'other' ? '' : collection.room + ' '}collection, designed and engineered in Jepara. ${collection.description ?? ''}`.slice(0, 155)}
-  image={hero ?? undefined}
->
-  <section class="hero dark">
-    {hero ? <Picture src={versioned(hero)} sizes="100vw" style={fit && `object-position:center ${fit.pos}`} alt={`${collection.name} collection${collection.room === 'other' ? '' : ', ' + collection.room} render`} /> : <Ph label={`${collection.name} hero render`} wide watermark />}
-    <div class="wrap over fade">
-      <p class="eyebrow">{collection.room === 'other' ? 'Collection' : `${collection.room} collection`}</p>
-      <h1>{collection.name}</h1>
-    </div>
-  </section>
-
-  {collection.description && (
-  <section class="section">
-    <div class="wrap">
-      <p class="eyebrow">The collection</p>
-      <p class="intro">{collection.description}</p>
-    </div>
-  </section>
-  )}
-
-  <!-- Item catalog, same as on the landing page: one card per item, finish swatches, viewer with every angle -->
-  <div class="items"><ItemCatalog collection={collection} link={false} /></div>
-
-  {pieces.length > 0 && (
-  <section class="section alt">
-    <div class="wrap">
-      <h2>The {collection.name} pieces</h2>
-      <div class="cards">
-        {pieces.map((p) => (
-          <a class="card" href={`/products/${p.slug}`}>
-            {p.image ? <img src={p.image} alt={p.name} loading="lazy" /> : <Ph label={p.name} watermark />}
-            <h3>{p.name}</h3>
-            <p>{(p.finishes ?? []).length > 0 ? `${p.finishes!.length} finishes` : p.sku}</p>
-            <span class="link">View details</span>
-          </a>
-        ))}
-      </div>
-      {pieces.length === 0 && <p class="lede">Pieces are added as they are finalised.</p>}
-    </div>
-  </section>
-  )}
-
-  {(materials.length > 0 || finishes.length > 0) && (
-    <section class="section">
-      <div class="wrap mats">
-        {materials.length > 0 && <div><h3>Materials</h3><ul>{materials.map((m) => <li>{m}</li>)}</ul></div>}
-        {finishes.length > 0 && <div><h3>Finishes</h3><ul>{finishes.map((f) => <li>{f}</li>)}</ul></div>}
-      </div>
-    </section>
-  )}
-
-  <CtaBand title={`Like the ${collection.name} collection?`} />
-</Base>
-
 <style>
-  .hero { position: relative; }
-  .hero :global(.ph) { aspect-ratio: 21 / 9; width: 100%; min-height: 22rem; }
-  /* Fills the screen under the header, like the landing page hero, so the room shot is cut as little as it can be */
-  .hero img { display: block; width: 100%; height: calc(100svh - 4.5rem); min-height: 22rem; object-fit: cover; }
-  /* A soft dark band along the bottom, so the name reads on light rooms too */
-  .hero::after { content: ''; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(180deg, rgba(0, 0, 0, 0), rgba(0, 0, 0, .5)); pointer-events: none; }
-  .over { position: absolute; z-index: 1; inset: auto 0 2.5rem 0; margin-inline: auto; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .4), 0 2px 18px rgba(0, 0, 0, .45); }
-  .over .eyebrow { color: #fff; opacity: .92; }
-  .intro { font: 400 clamp(1.5rem, 3vw, 2.2rem)/1.35 'Cormorant Garamond', Georgia, serif; max-width: 48rem; }
-  .items { padding-bottom: clamp(4rem, 9vw, 8rem); }
-  .cards { display: grid; gap: 2rem; margin-top: 2.5rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
-  .card { text-decoration: none; }
-  .card h3 { margin-top: 1rem; font-size: 1.35rem; }
-  .card p { color: var(--text-soft); font-size: .9rem; }
-  .card .link { margin-top: .6rem; font-size: .8rem; }
-  .mats { display: grid; gap: 3rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
-  .mats ul { list-style: none; padding: 0; margin-top: 1rem; display: grid; gap: .4rem; color: var(--text-soft); }
+  .page { background: var(--c-bg); color: var(--c-ink); }
+  .body { padding-block: 32px 64px; }
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px 40px; margin-bottom: 32px; }
+  h1 { font-size: clamp(2.6rem, 6vw, 4.2rem) !important; line-height: 1 !important; }
+  .about { max-width: 56ch; margin-top: 14px; font-size: 1.05rem; color: var(--c-soft); }
+  .rooms { display: flex; flex-wrap: wrap; gap: 8px; }
+  .rooms button { min-height: 52px; padding: 0 26px; border: 1px solid var(--c-ink); border-radius: 4px; background: transparent; color: var(--c-ink); font: 600 1rem var(--nw-sans); cursor: pointer; }
+  .rooms button[aria-pressed='true'] { background: var(--c-ink); color: var(--c-bg); }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 20px; }
+  .item { position: relative; min-width: 0; display: flex; flex-direction: column; }
+  .item :global(img) { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; }
+  .item > div { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-top: 14px; }
+  .item p { color: var(--c-soft); font-size: .84rem; margin-top: 2px; }
+  /* The whole card opens the pop-up; the button stays the one control for keyboard and screen readers */
+  .item .nb::after { content: ''; position: absolute; inset: 0; }
+  .item .nb { padding-inline: 16px; }
+  .sticky { position: sticky; bottom: 0; z-index: 5; background: #fff; color: var(--nw-ink); border-top: 1px solid var(--nw-line); }
+  .sticky > div { display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; padding-block: 10px; }
+  .covers { display: flex; gap: 10px; overflow-x: auto; padding: 4px; scrollbar-width: thin; min-width: 0; }
+  .covers a { flex: 0 0 104px; text-decoration: none; font-size: .78rem; font-weight: 500; line-height: 1.3; }
+  .covers :global(img) { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border: 3px solid transparent; }
+  .covers a[aria-current] :global(img) { border-color: var(--nw-blue); }
+  .mine { display: flex; align-items: center; gap: 16px; white-space: nowrap; }
+  @media (max-width: 1100px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 760px) {
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
+    .item > div { flex-direction: column; gap: 10px; flex: 1; justify-content: space-between; }
+    .item .nb { width: 100%; }
+    .rooms { width: 100%; } .rooms button { flex: 1; padding: 0 10px; }
+    .sticky > div { flex-direction: column; align-items: stretch; }
+    .covers a { flex-basis: 84px; } .mine { justify-content: space-between; white-space: normal; font-size: .88rem; line-height: 1.3; } .mine .nb { flex: none; padding-inline: 18px; }
+  }
 </style>
+<Base title={g.name} description={`${g.name}, a TalaStudio collection: ${roomList(g).toLowerCase()}. ${g.rooms.find((r) => r.description)?.description ?? ''}`.slice(0, 155)} image={coverOf(g).hero ?? undefined} look="new">
+  <div class="page" style={`--c-bg:${g.look.bg};--c-ink:${g.look.ink};--c-soft:${g.look.soft}`}>
+    {slides.length > 0 && <Stage label={`${g.name} rooms`} slides={slides} />}
+    <div class="nw-wrap body">
+      <div class="head">
+        <div><h1>{g.name}</h1>{g.rooms.map((r, i) => <p class="about" data-of={r.room} hidden={i > 0}>{r.description ?? `${g.name} pieces for the ${r.room === 'bedroom' ? 'bedroom' : `${r.room} room`}.`}</p>)}</div>
+        {g.rooms.length > 1 && <div class="rooms" role="group" aria-label="Room">{g.rooms.map((r, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'} data-room={r.room} data-slide={shots.indexOf(r)}>{r.label}</button>)}</div>}
+      </div>
+      {g.rooms.map((r, i) => (
+        <section class="grid" aria-label={`${g.name}, ${r.label.toLowerCase()}`} data-of={r.room} hidden={i > 0}>
+          {r.pieces.map((p) => (
+            <article class="item">
+              <Picture src={p.thumb} sizes="(min-width: 1100px) 320px, (min-width: 760px) 33vw, 50vw" alt={`${g.name} ${p.name}`} loading="lazy" width="640" height="480" style={bands.get(p.code) && `background:${bands.get(p.code)}`} />
+              <div><div><h2 class="as-h3">{p.name}</h2><p class="nw-num">{size(p.size)}</p></div><button type="button" class="nb small" data-add={p.code} aria-label={`Add ${p.name}`}>Add</button></div>
+            </article>
+          ))}
+        </section>
+      ))}
+    </div>
+  </div>
+  <div class="sticky">
+    <div class="nw-wrap">
+      <nav class="covers" aria-label="Other collections">
+        {all.map((x) => { const c = coverOf(x); return <a href={`/collections/${x.slug}`} aria-current={x === g || x.slug === g.slug ? 'page' : undefined}>{c.hero && <Picture src={atWidth(c.hero, 320)} sizes="104px" alt="" loading="lazy" width="320" height="180" />}{x.name}</a>; })}
+      </nav>
+      <div class="mine"><span class="nw-num" data-count aria-live="polite">Your container is empty</span><a class="nb" href="/container">View my container</a></div>
+    </div>
+  </div>
+  <AddDialog />
+</Base>
+<style is:global>.nw .as-h3 { font: 600 1.05rem/1.3 var(--nw-sans); letter-spacing: 0; }</style>
+<script>
+  import { count, pieces } from '../../lib/shop/client';
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('.rooms button')], stage = document.querySelector('.stage-box');
+  const show = (b: HTMLButtonElement | undefined, move = true) => {
+    if (!b) return;
+    buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelectorAll<HTMLElement>('[data-of]').forEach((e) => { e.hidden = e.dataset.of !== b.dataset.room; });
+    history.replaceState(history.state, '', `#${b.dataset.room}`);
+    if (move && Number(b.dataset.slide) >= 0) stage?.dispatchEvent(new CustomEvent('stage-go', { detail: { i: Number(b.dataset.slide) } }));
+  };
+  buttons.forEach((b) => b.addEventListener('click', () => show(b)));
+  stage?.addEventListener('stage', (e) => show(buttons.find((b) => Number(b.dataset.slide) === (e as CustomEvent).detail.i), false));
+  const fromHash = () => { const b = buttons.find((x) => `#${x.dataset.room}` === location.hash); if (b && b.getAttribute('aria-pressed') !== 'true') show(b); };
+  // After the stage's own script has started
+  setTimeout(fromHash);
+  window.addEventListener('hashchange', fromHash);
+  const tell = () => { const n = count(); document.querySelector('[data-count]')!.textContent = n ? `${pieces(n)} in your container` : 'Your container is empty'; };
+  tell();
+  document.addEventListener('ts-cart', tell);
+  window.addEventListener('pageshow', tell);
+</script>

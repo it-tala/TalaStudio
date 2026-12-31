@@ -1,0 +1,79 @@
+---
+// Sign in and register, with a link by email and no password. In this preview nothing is sent (lib/shop/account.ts).
+import Base from '../layouts/Base.astro';
+import Picture from '../components/Picture.astro';
+import { groups, coverOf } from '../lib/shop/catalog';
+const all = await groups();
+const g = all.find((x) => x.slug === 'calabasas') ?? all[0];
+const cover = g && coverOf(g, 'living');
+---
+<style>
+  .door { position: relative; display: grid; align-items: center; justify-items: end; min-height: min(calc(100svh / var(--z, 1) - 110px), 900px); padding: clamp(20px, 5vw, 72px); overflow: hidden; }
+  .door > :global(picture img), .door > :global(img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .card { position: relative; width: min(480px, 100%); background: #fff; border-radius: 6px; padding: clamp(24px, 3vw, 40px); display: grid; gap: 18px; }
+  form { display: grid; gap: 16px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--nw-ink); border-radius: 4px; overflow: clip; }
+  .tabs button { min-height: 48px; border: 0; background: #fff; color: var(--nw-ink); font: 600 .92rem var(--nw-sans); cursor: pointer; }
+  .tabs button[aria-pressed='true'] { background: var(--nw-ink); color: #fff; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 16px; }
+  /* Phone: the whole picture on top, the card under it */
+  @media (max-width: 760px) { .door { display: block; min-height: 0; padding: 0; } .door > :global(picture img), .door > :global(img) { position: static; height: auto; aspect-ratio: 16 / 9; object-fit: contain; } .card { width: 100%; border-radius: 0; } }
+</style>
+<Base title="Sign in" description="Sign in to your TalaStudio orders, or create an account." look="new" footer={false}>
+  <div class="door">
+    {cover?.hero && <Picture src={cover.hero} sizes="100vw" alt="" width="1600" height="900" />}
+    <div class="card">
+      <div data-ask style="display:grid;gap:18px">
+        <div class="tabs" role="group" aria-label="Sign in or create an account"><button type="button" aria-pressed="true" data-mode="in">Sign in</button><button type="button" aria-pressed="false" data-mode="new">Create account</button></div>
+        <div><h1 data-title>Sign in to your orders</h1><p class="nw-soft" style="margin-top:8px" data-lead>Payments, inspections and shipping in one place.</p></div>
+        <form>
+          <div class="field"><label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="username" enterkeyhint="send" required /><p class="error">Error: enter an email address such as name@company.com.</p></div>
+          <fieldset data-new hidden disabled style="border:0;padding:0;min-width:0;display:grid;gap:16px">
+            <div class="pair">
+              <div class="field"><label for="name">Name</label><input id="name" name="name" autocomplete="name" required /><p class="error">Error: enter your name.</p></div>
+              <div class="field"><label for="company">Company</label><input id="company" name="company" autocomplete="organization" required /><p class="error">Error: enter your company.</p></div>
+            </div>
+            <div class="pair">
+              <div class="field"><label for="country">Country</label><input id="country" name="country" autocomplete="country-name" required /><p class="error">Error: enter your country.</p></div>
+              <div class="field"><label for="business">What you do</label><select id="business" name="business"><option>Retailer</option><option>Importer or wholesaler</option><option>Interior designer</option><option>Hotel or project</option><option>Other</option></select></div>
+            </div>
+          </fieldset>
+          <button class="nb" type="submit" data-send>Email me a sign-in link</button>
+          <p class="nw-small nw-soft">The link signs you in. It works once, within 15 minutes.</p>
+        </form>
+        <p data-first>First time here? <a href="/collections">Build my container first</a></p>
+      </div>
+      <div data-sent hidden style="display:grid;gap:14px">
+        <h1 tabindex="-1">Check your email</h1>
+        <p>We send a sign-in link to <strong data-to></strong>. Open it on this device to go on where you were.</p>
+        <div class="notice"><strong>Preview:</strong> no email is sent and no account is made yet. This button does what the link will do.<div class="row"><button type="button" class="nb small" data-open>Open the link</button></div></div>
+        <button type="button" class="nw-text" data-back style="justify-self:start">Use another email</button>
+      </div>
+    </div>
+  </div>
+</Base>
+<script>
+  import { account, nextPage } from '../lib/shop/account';
+  const $ = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!;
+  if (account.current()) location.replace(nextPage());
+  const form = $<HTMLFormElement>('.card form'), extra = $<HTMLFieldSetElement>('[data-new]');
+  document.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => {
+    const fresh = b.dataset.mode === 'new';
+    document.querySelectorAll<HTMLElement>('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    extra.hidden = extra.disabled = !fresh;
+    $('[data-title]').textContent = fresh ? 'Create your account' : 'Sign in to your orders';
+    $('[data-lead]').textContent = fresh ? 'Keep your container, ask for quotes and follow your orders.' : 'Payments, inspections and shipping in one place.';
+    $('[data-send]').textContent = fresh ? 'Create account' : 'Email me a sign-in link';
+    $('[data-first]').hidden = fresh;
+  }));
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const p = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()])) as { email: string };
+    await account.requestLink(p);
+    $('[data-to]').textContent = p.email;
+    $('[data-ask]').hidden = true; $('[data-sent]').hidden = false;
+    $('[data-sent] h1').focus();
+  });
+  $('[data-open]').addEventListener('click', () => { account.openLink(); location.href = nextPage(); });
+  $('[data-back]').addEventListener('click', () => { $('[data-ask]').hidden = false; $('[data-sent]').hidden = true; $('#email').focus(); });
+</script>

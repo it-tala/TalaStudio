@@ -1,69 +1,26 @@
 ---
 import { pageOn } from '../data/sections';
 import { catalog } from '../data/catalog';
+import { contact } from '../data/shop';
+const cols: [string, [string, string][]][] = [
+  ['TalaStudio', [['Who we are', '/who-we-are'], ['How we work', '/how-we-work'], ['Insights', '/insights'], ['The Studio', '/the-studio']]],
+  ['Buying', [['Collections', '/collections'], ['How to buy', '/#how-to-buy'], ['My container', '/container'], ['Sourcing from Indonesia', '/sourcing-from-indonesia']]],
+  ['Contact', [[contact.email, `mailto:${contact.email}`], ['Book a showroom visit', '/contact'], ['Privacy and terms', '/privacy-and-terms']]],
+];
 ---
 <style>
-  /* Same text style as the navbar links: Inter, 0.8rem, uppercase, 0.1em spacing, weight 400 */
-  footer { background: var(--bg-dark); color: var(--on-dark); padding-block: 4rem 1rem; font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: .85rem; font-weight: 400; letter-spacing: .1em; text-transform: uppercase; line-height: 1.7; }
-  /* Wide footer: 25px from each screen edge */
-  footer .wrap { width: calc(100% - 50px); max-width: none; }
-  /* Four columns spread across the width, every one open and flush left */
-  .cols { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 2.5rem 2rem; text-align: left; }
-  .cols > div { flex: 0 1 auto; }
-  .cols > div:first-child { max-width: 20rem; }
-  /* Tablet and phone: two columns, two rows */
-  /* Tablet and phone: the TalaStudio blurb gets its own row, the link lists sit below it in two columns, with more air
-     between rows and quieter text so the block does not feel packed */
-  @media (max-width: 1000px) {
-    .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3rem 2rem; }
-    .cols > div:first-child { grid-column: 1 / -1; max-width: 30rem; }
-    .cols p { text-transform: none; letter-spacing: .01em; line-height: 1.6; opacity: .75; }
-    ul { gap: .85rem; }
-    a { font-size: .8rem; letter-spacing: .08em; }
-    footer .small { margin-top: 3rem; padding-top: 1.25rem; font-size: .7rem; }
-  }
-  /* Narrow phones: one column, so long links such as the email address fit the screen */
-  @media (max-width: 520px) {
-    .cols { grid-template-columns: minmax(0, 1fr); }
-  }
-  /* Catalog row above the columns: text on the left, download button on the right; stacked on phones */
-  .catrow { display: flex; align-items: center; justify-content: space-between; gap: 1rem 2rem; flex-wrap: wrap; padding-bottom: 2rem; margin-bottom: 2.5rem; border-bottom: 1px solid rgba(236, 229, 217, .15); }
-  .catrow h4 { margin-bottom: .35rem; }
-  .catrow p { margin: 0; text-transform: none; letter-spacing: .01em; opacity: .75; }
-  .dl { display: inline-block; padding: .6rem 1.2rem; font-size: .75rem; letter-spacing: .1em; white-space: nowrap; color: #fff; opacity: 1; }
-  .dl:hover, .dl:focus-visible { opacity: 1; }
-  .dl:focus:not(:focus-visible) { outline: none; }
-  @media (max-width: 520px) { .catrow { padding-bottom: 1.75rem; margin-bottom: 2rem; } .dl { width: 100%; text-align: center; } }
-  h4 { font: 500 .8rem Inter, sans-serif; letter-spacing: .16em; text-transform: uppercase; opacity: .6; margin-bottom: 1rem; }
-  ul { list-style: none; padding: 0; display: grid; gap: .5rem; }
-  a { text-decoration: none; opacity: .85; overflow-wrap: anywhere; }
-  a:hover { opacity: 1; }
-  .small { margin: 1.5rem 0 0; padding-top: .75rem; border-top: 1px solid rgba(236, 229, 217, .15); opacity: .6; text-align: left; font-size: .75rem; letter-spacing: .08em; }
+  footer { background: #26221e; color: #fff; font: 400 .92rem/1.5 var(--nw-sans); padding: 56px var(--nw-gutter) 32px; }
+  .cols { max-width: 1280px; margin-inline: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 32px; }
+  h2 { font: 600 .92rem/1.5 var(--nw-sans); letter-spacing: 0; margin-bottom: 6px; color: #cfc6b9; }
+  ul { list-style: none; padding: 0; }
+  a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; overflow-wrap: anywhere; }
+  a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .small { max-width: 1280px; margin: 32px auto 0; padding-top: 20px; border-top: 1px solid rgb(255 255 255 / .2); color: #cfc6b9; font-size: .84rem; }
 </style>
-<footer>
-  <div class="wrap">
-    <div class="catrow">
-      <div><h4>Buyer catalog</h4><p>Every collection with its item codes and dimensions.</p></div>
-      <a class="btn dl" href={catalog.href} download={catalog.file} data-catalog>{catalog.label}</a>
-    </div>
-    <div class="cols">
-      <div><h4>TalaStudio</h4><p>Furniture designed, engineered and costed in one place. Jepara, Indonesia.</p></div>
-      <div><h4>Explore</h4><ul>
-        {pageOn('/the-studio') && <li><a href="/the-studio">The Studio, Jepara</a></li>}
-        <li><a href="/how-we-work">How we work</a></li>
-        <li><a href="/who-we-are">Who we are</a></li>
-        <li><a href="/insights">Insights</a></li></ul></div>
-      <div><h4>Buyers</h4><ul>
-        {pageOn('/how-a-container-works') && <li><a href="/how-a-container-works">How a container works</a></li>}
-        <li><a href="/sourcing-from-indonesia">Sourcing from Indonesia</a></li>
-        {pageOn('/partner-with-us') && <li><a href="/partner-with-us">Partner with us</a></li>}
-        <li><a href="/buyer-dashboard">Buyer dashboard demo</a></li></ul></div>
-      <div><h4>Contact</h4><ul>
-        <li><a href="mailto:hello@talastudio.net">hello@talastudio.net</a></li>
-        {pageOn('/request-catalog') && <li><a href="/request-catalog">Request catalog</a></li>}
-        <li><a href="/contact">Book a showroom visit</a></li>
-        <li><a href="/privacy-and-terms">Privacy and terms</a></li></ul></div>
-    </div>
-    <p class="small">© {new Date().getFullYear()} TalaStudio. All designs are protected.</p>
+<footer class="nh-foot">
+  <div class="cols">
+    {cols.map(([t, links]) => <div><h2>{t}</h2><ul>{links.filter(([, h]) => pageOn(h)).map(([n, h]) => <li><a href={h}>{n}</a></li>)}</ul></div>)}
+    <div><h2>Catalog</h2><ul><li><a href={catalog.href} download={catalog.file} data-catalog>Buyer catalog (PDF)</a></li></ul></div>
   </div>
+  <p class="small">© {new Date().getFullYear()} TalaStudio. All designs are protected.</p>
 </footer>

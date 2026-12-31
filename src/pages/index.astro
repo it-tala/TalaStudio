@@ -1,476 +1,160 @@
 ---
+// Landing page (design canvas, board Main, 28 Dec 2026). Everything not confirmed by Tala comes from src/data/shop.ts.
 import Base from '../layouts/Base.astro';
-import Ph from '../components/Ph.astro';
-import { getCollection } from 'astro:content';
-import { getCollections, imageUrl } from '../lib/supabase';
-import { story } from '../data/story';
-import { edgeBackground, photoRatio } from '../lib/edge';
-import { content, pictureId, srcsetOf, avifHashes, HERO_SIZES } from '../lib/content';
-import { focusOf } from '../data/hero-focus.mjs';
-import { motionOf } from '../data/hero-motion.mjs';
 import Picture from '../components/Picture.astro';
-import { showSection } from '../data/sections';
-import CtaBand from '../components/CtaBand.astro';
-import HeroSlideshow from '../components/HeroSlideshow.astro';
-import ItemCatalog from '../components/ItemCatalog.astro';
-import { groupItems, itemRooms } from '../lib/items';
-import { versioned } from '../lib/version';
+import Stage from '../components/shop/Stage.astro';
+import { groups, roomList, coverOf } from '../lib/shop/catalog';
+import { readyMixes } from '../lib/shop/mixes';
+import { srcsetOf } from '../lib/content';
+import { best, rules, contact } from '../data/shop';
+import { catalog } from '../data/catalog';
 
-const all = await getCollections();
-// The pieces each landing page catalog shows (in catalog order); the rest are on the collection page. Leave a slug out to show all.
-const homeItems: Record<string, string[]> = {};
-const roomOrder = ['bedroom', 'living', 'dining', 'other'];
-const roomLabel = (r: string) => (r === 'other' ? 'Collection' : `${r[0].toUpperCase()}${r.slice(1)} collection`);
-// Hero: one slide per room that has a real room shot (LP 1 LINK), rooms of the same collection side by side
-// (Doheny bedroom, then Doheny living); a room that only borrows a product photo as its cover is skipped.
-// Each shows whole on a landscape screen; where the phone picture is cut comes from src/data/hero-focus.mjs (focus).
-const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const withRoomShot = all.filter((c) => c.hero_is_room);
-const nameOrder = [...new Set(withRoomShot.map((c) => c.name))];
-// Hero order set by the user (17 Dec 2026): Doheny, Calabasas living, Calabasas bedroom, Beechwood, Palisades, Zuma,
-// Silver Lake. Keys `<collection slug>/<room>`; a room not listed follows, in tracker order (by collection, as before).
-const heroOrder = ['doheny/bedroom', 'doheny/living', 'calabasas/living', 'calabasas/bedroom', 'beechwood/bedroom',
-  'beechwood/dining', 'palisades/bedroom', 'zuma/bedroom', 'zuma/living', 'zuma/dining', 'silver-lake/bedroom',
-  'silver-lake/living', 'silver-lake/dining'];
-const heroRank = (c: (typeof all)[number]) => {
-  const i = heroOrder.indexOf(`${slugify(c.name)}/${c.room}`);
-  return i >= 0 ? i : heroOrder.length + nameOrder.indexOf(c.name);
-};
-const heroSlides = await Promise.all([...withRoomShot].sort((x, y) => heroRank(x) - heroRank(y))
-  .map(async (c) => ({
-    src: versioned(imageUrl(c.hero_image_path)!),
-    label: `${c.name} collection, ${c.room} render`,
-    name: `${c.name} collection`,
-    href: `#coll-${c.slug}`,
-    room: c.room === 'other' ? 'Collection' : `${c.room} collection`,
-    text: c.description ?? `A ${c.room === 'other' ? '' : c.room + ' '}collection, drawn, engineered and costed in our Jepara studio.`,
-    // Colour round the picture when the viewer shows it whole in its square
-    edge: await edgeBackground(imageUrl(c.hero_image_path)!, 1),
-    // The picture's own edge colours, shown in the cover until the picture is drawn
-    band: await edgeBackground(imageUrl(c.hero_image_path)!, 16 / 9),
-    focus: focusOf(`${slugify(c.name)}/${c.room}`),
-    // Motion video played first, then the photo (src/data/hero-motion.mjs, VIDEO MOTION in the tracker)
-    // (a room released in the workspace: the video of its release)
-    motion: content.motion && `${slugify(c.name)}/${c.room}` in content.motion ? content.motion[`${slugify(c.name)}/${c.room}`] : motionOf(`${slugify(c.name)}/${c.room}`),
-  })));
-// The first cover, fetched from the head before the page is read: the 9:16 phone picture on an upright screen, else the
-// 16:9 master, as AVIF (a browser without AVIF skips these and takes the <img>'s WebP). The same srcset and sizes as the
-// <picture> in HeroSlideshow, so the browser takes the preloaded file and fetches nothing twice.
-const first = heroSlides[0]?.src;
-const firstAvif = first ? srcsetOf(first, 'avif') : undefined;
-// One panel per collection room, grouped as on the collections page: each collection in list order (Doheny first),
-// inside it bedroom → living → dining. Only one panel shows at a time; the arrows under its items switch rooms.
-// Rooms without any item are left out.
-const collections = [...new Set(all.map((c) => c.name))]
-  .flatMap((name) => all.filter((c) => c.name === name).sort((x, y) => roomOrder.indexOf(x.room) - roomOrder.indexOf(y.room)))
-  .filter((c) => groupItems(c).length > 0);
-// One panel per collection: its rooms in order (Doheny bedroom, Doheny living). The room shot slider runs through every
-// room of the collection; the copy, the room label and the items below follow the room of the slide on show.
-const groups = [...new Set(collections.map((c) => c.name))].map((name) => collections.filter((c) => c.name === name));
-const roomName = (c: (typeof all)[number]) => roomLabel(c.room).replace(/ collection$/, '');
-// Card picture: the cover (room shot) of each piece in turn, same order as the catalog underneath. The frame is 16:9 like
-// the room shots; a taller shot (the mirror's) is shown whole, on its own edge colour, instead of being cut.
-// Each piece's picture is its ROOM HERO 1 shot from the sheet (RM 1 LINK; a piece without one is skipped).
-// No picture twice in one room: pieces often share a room shot (one album link), so a shot already on the card is
-// skipped, and a "room shot" that is the same picture as a product photo is a product shot: it is left off too.
-const pickCovers = (c: (typeof all)[number]) => {
-  const items = groupItems(c);
-  const used = new Set<string>(items.flatMap((it) => it.pics.filter((p) => !p.cover && !p.spec).map((p) => pictureId(p.src))));
-  // Pieces with the same product photos are one design in several sizes (Silver Lake Queen and King Bed) and share one
-  // card in the catalog, so they get one room shot too: the first piece's, even when the sheet links each size's room
-  // shot separately.
-  const twins = new Set<string>();
-  return items.flatMap((it) => {
-    const sig = it.pics.filter((p) => !p.cover && !p.spec).map((p) => pictureId(p.src)).sort().join('|');
-    if (sig && twins.has(sig)) return [];
-    if (sig) twins.add(sig);
-    const pick = it.pics.find((p) => p.cover && !used.has(pictureId(p.src)));
-    if (!pick) return [];
-    used.add(pictureId(pick.src));
-    return [{ name: it.name, src: pick.src }];
-  });
-};
-const coverList = Object.fromEntries(await Promise.all(collections.map(async (c) => [c.slug, await Promise.all(pickCovers(c).map(async (it) => {
-  const src = it.src;
-  const ratio = await photoRatio(src);
-  const tall = ratio > 0 && ratio < 1.5;
-  return { name: it.name, src, bg: tall ? await edgeBackground(src, 16 / 9) : null };
-}))])));
-// A room with no piece in a room shot keeps a place in the slider with its own room shot (LP 1 LINK)
-const covers = (c: (typeof all)[number]) =>
-  coverList[c.slug]?.length ? coverList[c.slug] : c.hero_image_path ? [{ name: '', src: imageUrl(c.hero_image_path)!, bg: null }] : [];
-const slidesOf = (rooms: (typeof all)[number][]) => rooms.flatMap((c) => covers(c).map((p) => ({ ...p, c })));
-// The first three pieces in catalog order (bed first), leaving out hidden photos
-const pieceNames = (c: (typeof all)[number]) => groupItems(c).map((it) => it.name).slice(0, 3).join(', ');
-const posts = (await getCollection('insights', (p) => !p.data.draft))
-  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
-  .slice(0, 3);
-
-const rooms = [
-  ['Bedroom', 'Rest, in calm shapes', 'bedroom'],
-  ['Living', 'Seating made to be sat in', 'living'],
-  ['Dining', 'Tables made to gather round', 'dining'],
-];
-const materials = [
-  ['Solid wood', 'Worked in Jepara, where the craft is local.'],
-  ['Finishes', 'Developed and tested in the studio.'],
-  ['Joinery', 'Engineered while we design, not after.'],
+const all = await groups();
+// The hero's order (user, 17 Dec 2026): Doheny, Calabasas living, Calabasas bedroom, Beechwood, Palisades, Zuma, Silver Lake
+const heroOrder = ['doheny/bedroom', 'doheny/living', 'calabasas/living', 'calabasas/bedroom', 'beechwood/bedroom', 'beechwood/dining',
+  'palisades/bedroom', 'zuma/bedroom', 'zuma/living', 'zuma/dining', 'silver-lake/bedroom', 'silver-lake/living', 'silver-lake/dining'];
+const rank = (k: string) => (heroOrder.indexOf(k) + 1 || 99);
+const slides = all.flatMap((g) => g.rooms.filter((r) => r.hero).map((r) => ({
+  key: `${g.slug}/${r.room}`, src: r.hero!, alt: `${g.name}, ${r.label.toLowerCase()}`, caption: `${g.name}, ${r.label}`,
+  href: `/collections/${g.slug}#${r.room}`, band: r.band, motion: r.motion,
+}))).sort((a, b) => rank(a.key) - rank(b.key));
+const firstAvif = slides[0] && srcsetOf(slides[0].src, 'avif');
+const covers = best.flatMap(([slug, room]) => { const g = all.find((x) => x.slug === slug); return g ? [{ g, c: coverOf(g, room) }] : []; });
+const mixes = await readyMixes();
+// Links to a room on the older landing page (#coll-doheny-living, in posts and emails already sent) open its new page
+const old = Object.fromEntries(all.flatMap((g) => g.rooms.map((r) => [`#coll-${r.oldSlug}`, `/collections/${g.slug}#${r.room}`])));
+const steps = [
+  ['Choose', 'Pick pieces, wood finish and fabric from one or more collections.'],
+  ['Fill', 'See every carton placed in a 20 ft, 40 ft or 40 ft high cube container.'],
+  ['Quote', 'Send the list. We check it and reply with a formal quote. Payment starts after you approve it.'],
+  ['Follow', 'Payments, inspections and shipping sit on one order page until the goods arrive.'],
 ];
 ---
-<Base
-  title="TalaStudio | Studio designed, shipped at scale"
-  description="TalaStudio designs bedroom, living and dining furniture in Jepara, Indonesia and sells it by the container to retailers, buying groups and distributors."
->
+<style>
+  .intro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px 48px; padding-block: clamp(24px, 4vw, 48px) clamp(48px, 6vw, 80px); }
+  .intro h1 { font-size: clamp(2.3rem, 5.4vw, 3.8rem); line-height: 1.02; }
+  .intro div { display: flex; flex-wrap: wrap; gap: 14px; }
+  section { padding-block: clamp(48px, 6vw, 88px); }
+  section > .nw-wrap > h2 { margin-bottom: 28px; }
+  .cover { display: block; text-decoration: none; }
+  .cover + .cover { margin-top: 20px; }
+  .cover :global(img) { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
+  .cover div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; padding: 22px clamp(20px, 3vw, 36px) 28px; }
+  .cover h3 { font: 400 clamp(1.9rem, 4vw, 3rem)/1.1 var(--nw-serif); letter-spacing: -.02em; }
+  .cover:hover h3 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 8px; }
+  .two { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 28px; }
+  .two .nb { flex: 1 1 280px; }
+  .blue { background: var(--nw-blue); color: #fff; }
+  .blue .lead { max-width: 56ch; margin: -14px 0 28px; font-size: 1.05rem; color: #dce8ec; }
+  .picks { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .picks button { min-height: 48px; padding: 0 20px; border: 1px solid #fff; border-radius: 4px; background: transparent; color: #fff; font: 600 .92rem var(--nw-sans); cursor: pointer; }
+  .picks button[aria-pressed='true'] { background: #fff; color: var(--nw-blue); }
+  .mix { background: #fff; color: var(--nw-ink); border-radius: 6px; padding: clamp(14px, 2.4vw, 32px); }
+  .mix .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 32px; margin-top: 18px; }
+  .mix ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 22px; }
+  .ends { display: flex; justify-content: space-between; font-size: .84rem; color: var(--nw-soft); }
+  .mix .foot > div { max-width: 60ch; }
+  ol { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 24px; }
+  ol li { border-top: 2px solid var(--nw-ink); padding-top: 16px; }
+  ol h3 { font: 400 1.7rem/1.15 var(--nw-serif) !important; margin-bottom: 8px; }
+  .terms { margin-top: 28px; color: var(--nw-soft); }
+  .seen { background: #26221e; color: #f5f1ea; }
+  .seen .nw-wrap { display: grid; grid-template-columns: 1fr 1.25fr; gap: 32px clamp(24px, 5vw, 72px); align-items: center; }
+  .seen p { margin-top: 18px; font-size: 1.05rem; color: #cfc6b9; max-width: 44ch; }
+  /* Both photos whole: the widths follow their shapes, so they end at the same height */
+  .shots { display: grid; grid-template-columns: 934fr 1387fr; gap: 14px; }
+  .shots img { width: 100%; height: auto; }
+  .last { text-align: center; }
+  .last p { margin: 0 auto 28px; max-width: 52ch; font-size: 1.05rem; color: var(--nw-soft); }
+  .last h2 { margin-bottom: 14px !important; }
+  @media (max-width: 860px) { .seen .nw-wrap { grid-template-columns: minmax(0, 1fr); } .intro .nb { width: 100%; } .intro .nb.line { display: none; } .intro div { width: 100%; } .mix .nb { width: 100%; } }
+</style>
+<Base title="TalaStudio: furniture by the container" description="Collections for bedroom, living and dining. Choose pieces, finishes and fabrics, see every carton placed in your container, then ask for a quote." image={slides[0]?.src} look="new">
   <Fragment slot="head">
-    {firstAvif && <link rel="preload" as="image" type="image/avif" imagesrcset={firstAvif} imagesizes={HERO_SIZES} fetchpriority="high" />}
+    <script is:inline define:vars={{ old }}>
+      (function () { var to = old[location.hash]; if (to) location.replace(to.replace('#', location.search + '#')); })();
+    </script>
+    {firstAvif && <link rel="preload" as="image" type="image/avif" imagesrcset={firstAvif} imagesizes="100vw" fetchpriority="high" />}
   </Fragment>
-  <!-- 1. Hero -->
-  <section class="hero-full">
-    <HeroSlideshow slides={heroSlides} />
-    <div class="inner">
-      <p class="eyebrow">Jepara, Indonesia</p>
-      <h1 class="hero-stack"><span>{story.headline[0]}</span><span>{story.headline[1]}</span></h1>
-      <p class="text">{story.promise}</p>
-    </div>
-  </section>
-  <!-- The pictures with an AVIF copy, for the pictures built by script (viewer, spec page, loading ahead): lib/picture.ts -->
-  <script type="application/json" id="avif-set" set:html={JSON.stringify(avifHashes(Object.keys(content.assets).map((h) => `/img/${h}/0.webp`)))} />
 
-  <!-- 3. Shop by space (overlay tiles) -->
-  {showSection.home.byRoom && (
-  <section class="section">
-    <div class="tiles-head">
-      <div><h2>By space</h2></div>
-      <a class="link" style="margin:0" href="/collections">All collections</a>
-    </div>
-    <ul class="tiles">
-      {rooms.map(([n, d]) => (
-        <li>
-          <a class="tile" href="/collections">
-            <Ph label={`${n} render`} watermark />
-            <div class="cap"><small>{d}</small><h3>{n}</h3><em>Explore</em></div>
-          </a>
-        </li>
+  {slides.length > 0 && <Stage label="Rooms from our collections" slides={slides} dots />}
+  <div class="nw-wrap intro">
+    <h1>Studio designed,<br />shipped at scale.</h1>
+    <div><a class="nb big" href="/collections" data-build>Build my container</a><a class="nb line big" href="/collections">View collections</a></div>
+  </div>
+
+  <section id="collections" style="padding-top:0">
+    <div class="nw-wrap">
+      <h2>Start with one of our best</h2>
+      {covers.map(({ g, c }) => (
+        <a class="cover" href={`/collections/${g.slug}`} style={`background:${g.look.bg};color:${g.look.ink}`}>
+          {c.hero && <Picture src={c.hero} sizes="(min-width: 1440px) 1360px, 100vw" alt={`${g.name}, ${c.label.toLowerCase()}`} loading="lazy" width="1600" height="900" style={c.band && `background:${c.band}`} />}
+          <div><h3>{g.name}</h3><span style={`color:${g.look.soft}`}>{roomList(g)}</span></div>
+        </a>
       ))}
-    </ul>
-  </section>
-  )}
-
-  <!-- 4. Studio story -->
-  {showSection.home.studioStory && (
-  <section class="section alt">
-    <div class="split">
-      <div class="media"><Ph label="Jepara studio" /></div>
-      <div>
-        <p class="eyebrow">The studio</p>
-        <h2 class="statement">{story.title}</h2>
-        <p class="text">{story.studioBlurb}</p>
-        <a class="link" href="/the-studio">See the studio</a>
-        <a class="link" style="margin-left:2rem" href="/who-we-are">Our story</a>
-      </div>
+      <div class="two"><a class="nb big" href={catalog.href} download={catalog.file} data-catalog>Get the buyer catalog</a><a class="nb line big" href="/collections">View all collections</a></div>
     </div>
   </section>
-  )}
 
-  <!-- 5. Collections (the menu's Collections link lands here) -->
-  <section class="section" id="collections">
-    <div class="coll-intro">
-      <p class="eyebrow">Collections</p>
-      <h2>A first look at the range.</h2>
-      <p>Living and bedroom are ready to view, and dining follows. Each collection is drawn, engineered and costed in our Jepara studio. The full range is in the catalog.</p>
-    </div>
-    {groups.length > 0 ? (
-      <div class="feat-grid room-panels">
-        {groups.map((rooms, n) => (
-          <div class="room-panel" data-name={rooms[0].name} data-room={rooms[0].slug} hidden={n > 0 ? true : undefined}>
-          <div class="feat-card" id={`coll-${rooms[0].slug}`}>
-            {slidesOf(rooms).length > 0 ? (
-              <div class="frame feat-slides" role="group" aria-roledescription="carousel" aria-label={`${rooms[0].name} pieces, room by room`}>
-                <div class="fs-track" tabindex="0" aria-label="Scroll sideways for each piece">
-                  {slidesOf(rooms).map((p, i) => (
-                    <figure class:list={['fs-slide', { whole: p.bg }]} data-room={p.c.slug} data-item={p.name || undefined} style={p.bg ? `background:${p.bg}` : undefined}>
-                      <Picture src={p.src} sizes="(max-width: 1000px) 100vw, 60vw" alt={`${p.c.name} ${p.name || roomName(p.c).toLowerCase()}`} loading="lazy" />
-                      <figcaption>{p.name || roomName(p.c)}<span aria-hidden="true">|</span>{p.c.name}</figcaption>
-                    </figure>
-                  ))}
-                </div>
-                {/* See-through button, top left of the picture: back up to the top of the landing page */}
-                <a href="#top" class="fs-top" aria-label="Back to the top of the page" data-tip="Go up"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></a>
-                {slidesOf(rooms).length > 1 && <>
-                  <button type="button" class="fs-arrow prev" aria-label="Previous piece" data-tip="Previous">‹</button>
-                  <button type="button" class="fs-arrow next" aria-label="Next piece" data-tip="Next">›</button>
-                </>}
+  {mixes.length > 0 && (
+    <section class="blue" id="container">
+      <div class="nw-wrap">
+        <h2>Fill it on screen before TalaStudio fills it</h2>
+        <p class="lead">Every carton has its own place and code. Free to try, with one container or several.</p>
+        <div class="picks" role="group" aria-label="Ready-made containers">{mixes.map((m, i) => <button type="button" aria-pressed={i === 0 ? 'true' : 'false'} data-mix={m.id}>{m.name}</button>)}</div>
+        {mixes.map((m, i) => (
+          <div class="mix" data-of={m.id} hidden={i > 0}>
+            <Fragment set:html={m.svg} />
+            <div class="ends"><span>Front wall</span><span>Doors</span></div>
+            <div class="foot">
+              <div>
+                <ul>{m.list.map((l) => <li><strong class="nw-num">{l.qty}</strong>{` ${l.piece.name}`}</li>)}</ul>
+                <p class="nw-small nw-soft" style="margin-top:8px">Example load: {m.pieces} pieces in {m.cartons} cartons take {m.length.toFixed(1)} m of a {m.box.name} container. This is an estimate. We confirm the final loading plan with your quote.</p>
               </div>
-            ) : <Ph label={`${rooms[0].name} render`} watermark />}
-            {rooms.map((c, k) => (
-              <div class="feat-body" data-room={c.slug} data-label={roomName(c)} hidden={k > 0 ? true : undefined}>
-                <small>{roomLabel(c.room)}</small>
-                <h3>{c.name}</h3>
-                {c.description && <p>{c.description}</p>}
-                <span class="feat-meta">
-                  <span><i>Room</i>{itemRooms(c).join(', ') || (c.room === 'other' ? 'Collection' : c.room)}</span>
-                  {pieceNames(c) && <span><i>Includes</i>{pieceNames(c)}</span>}
-                </span>
-                <a class="feat-more" href={`#cat-${c.slug}-title`}>Explore the collection</a>
-              </div>
-            ))}
-          </div>
-          <nav class="room-nav" aria-label={`${rooms[0].name} rooms`}>
-            {rooms.length > 1 && <button type="button" class="room-arrow prev" aria-label="Previous room">‹</button>}
-            <span class="room-now"><span class="room-label">{rooms[0].name} · {roomName(rooms[0])}</span>{rooms.length > 1 && <small><span class="room-at">1</span> / {rooms.length}</small>}</span>
-            {rooms.length > 1 && <button type="button" class="room-arrow next" aria-label="Next room">›</button>}
-            {groups.length > 1 && <>
-              <button type="button" class="coll-jump prev">Previous collection</button>
-              <button type="button" class="coll-jump next">Next collection</button>
-            </>}
-          </nav>
-          {rooms.map((c, k) => (
-            <div class="room-cat" data-room={c.slug} hidden={k > 0 ? true : undefined}>
-              <ItemCatalog collection={c} only={homeItems[c.slug]} link={false} />
+              <a class="nb" href={`/container?mix=${m.id}`}>Start with this load</a>
             </div>
-          ))}
           </div>
-        ))}
-      </div>
-    ) : (
-      <p class="coll-intro">First collections arrive soon.</p>
-    )}
-  </section>
-
-  <!-- 6. Materials -->
-  {showSection.home.materials && (
-  <section class="section alt">
-    <div class="tiles-head">
-      <div><p class="eyebrow">Materials and finishes</p><h2>Built to be used, made to last.</h2></div>
-    </div>
-    <ul class="tiles">
-      {materials.map(([n, d]) => (
-        <li>
-          <div class="tile">
-            <Ph label={`${n} detail`} />
-            <div class="cap"><h3>{n}</h3><small style="margin-top:6px;text-transform:none;letter-spacing:0;font-size:16px">{d}</small></div>
-          </div>
-        </li>
-      ))}
-    </ul>
-  </section>
-  )}
-
-  <!-- 7. Journal -->
-  {posts.length > 0 && (
-    <section class="section">
-      <div class="tiles-head"><div><h2>Insights</h2></div><a class="link" style="margin:0" href="/insights">All articles</a></div>
-      <div class="journal">
-        {posts.map((p) => (
-          <a href={`/insights/${p.id}`}>
-            <time datetime={p.data.date.toISOString()}>{p.data.date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</time>
-            <h3>{p.data.title}</h3><p>{p.data.description}</p>
-          </a>
         ))}
       </div>
     </section>
   )}
 
-  <!-- 8. For buyers (dark split) -->
-  {showSection.home.forBuyers && (
-  <section class="section dark">
-    <div class="split">
-      <div>
-        <p class="eyebrow">For buyers</p>
-        <h2>Mix collections in one container.</h2>
-        <p class="text">For retailers, buying groups and distributors. Regional exclusivity is available and agreed case by case.</p>
-        <div class="btns">
-          <a class="btn" href="/how-a-container-works">How a container works</a>
-          <a class="btn ghost" href="/partner-with-us">Partner with us</a>
-        </div>
-      </div>
-      <div class="media"><Ph label="Container load" /></div>
+  <section id="how-to-buy">
+    <div class="nw-wrap">
+      <h2>How to buy</h2>
+      <ol>{steps.map(([t, x], i) => <li><h3>{i + 1}. {t}</h3><p>{x}</p></li>)}</ol>
+      <p class="terms">{rules.terms}</p>
     </div>
   </section>
-  )}
 
-  <!-- 9. Visit -->
-  {showSection.home.visit && (
-  <section class="section">
-    <div class="split right">
-      <div class="media"><Ph label="Showroom" /></div>
-      <div>
-        <p class="eyebrow">Visit us</p>
-        <h2>See, sit and feel the range.</h2>
-        <p class="text">Our showroom is the Jepara studio. Visits are by appointment.</p>
-        <div class="btns"><a class="btn" href="/contact">Book a visit</a></div>
+  <section class="seen">
+    <div class="nw-wrap">
+      <div><h2>You see what we see</h2><p>Every piece passes our own inspection before it ships. Measurements and photos are on your order page.</p></div>
+      <div class="shots">
+        <img src="/how-we-work/samplemaker.jpg" width="934" height="1600" loading="lazy" alt="A craftsman checks the door of a cabinet by hand" />
+        <img src="/how-we-work/finished-piece.jpg" width="1480" height="1600" loading="lazy" alt="A finished coffee table on the workshop bench" />
       </div>
     </div>
   </section>
-  )}
 
-  <!-- 10. Closing call to action -->
-  <CtaBand />
+  <section class="last">
+    <div class="nw-wrap">
+      <h2>Let’s build your next range</h2>
+      <p>Tell us what you sell and where. We come back with the pieces, finishes and a container plan that fit.</p>
+      <a class="nb big" href={`mailto:${contact.email}?subject=Quote%20request`} data-quote>Request a quote</a>
+    </div>
+  </section>
 </Base>
-
 <script>
-  import { followHint } from '../lib/hint';
-  import { preload, prefer, imgJob, urlJob } from '../lib/preload';
-  // #collections lands on the collection card (the room panel showing now, its top clear of the sticky header), not on
-  // the section's heading above it (user, 6 Nov 2026): on load with the hash, and from any link to it on this page
-  const toCard = () => document.querySelector('.room-panel:not([hidden]) .feat-card')?.scrollIntoView({ block: 'start' });
-  // After load: the browser's own jump to the section comes late and would undo an earlier one
-  if (location.hash === '#collections') addEventListener('load', () => setTimeout(toCard, 0));
-  document.addEventListener('click', (e) => {
-    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href$="#collections"]');
-    if (!a || a.pathname !== location.pathname) return;
-    e.preventDefault();
-    history.replaceState(null, '', '#collections');
-    toCard();
-  });
-  // Collections: one panel (room shot slider + copy + items) per collection at a time. The slider runs through every room
-  // of the collection (Doheny bedroom, then Doheny living); the room of the slide on show leads the rest: its copy, the
-  // room label, its items below (the piece on the slide marked), and the hero. The other way round, a hero picture shows
-  // its collection here, at the first slide of its room. The room arrows jump the slider to the next room's first slide.
-  // A link to #coll-<slug> or #cat-<slug>-title opens that room.
-  document.querySelectorAll<HTMLElement>('.room-panels').forEach((box) => {
-    const panels = [...box.querySelectorAll<HTMLElement>('.room-panel')];
-    let cur = 0;
-    const slidesIn = (p: HTMLElement) => [...p.querySelectorAll<HTMLElement>('.fs-slide')];
-    const roomsIn = (p: HTMLElement) => [...p.querySelectorAll<HTMLElement>('.feat-body')].map((b) => b.dataset.room!);
-    const tell = (p: HTMLElement) =>
-      document.dispatchEvent(new CustomEvent('coll-room', { detail: { slug: p.dataset.room, name: p.dataset.name } }));
-    // Show one room of a panel: its copy, label and items, with the piece on the slide marked in the items
-    const setRoom = (p: HTMLElement, slug: string, item?: string) => {
-      p.dataset.room = slug;
-      p.querySelectorAll<HTMLElement>('.feat-body, .room-cat').forEach((el) => { el.hidden = el.dataset.room !== slug; });
-      const rooms = roomsIn(p);
-      const label = p.querySelector<HTMLElement>(`.feat-body[data-room="${CSS.escape(slug)}"]`)?.dataset.label;
-      p.querySelector('.room-label')!.textContent = `${p.dataset.name} · ${label}`;
-      const at = p.querySelector('.room-at');
-      if (at) at.textContent = String(rooms.indexOf(slug) + 1);
-      p.querySelectorAll<HTMLElement>('.cat-item').forEach((li) => {
-        li.classList.toggle('is-now', !!item && (JSON.parse(li.dataset.names ?? '[]') as string[]).includes(item) && li.closest<HTMLElement>('.room-cat')?.dataset.room === slug);
-      });
-    };
-    // Move a panel's slider to a slide without animation (the room is set first, so the scroll that follows tells no one)
-    const jumpTo = (p: HTMLElement, i: number) => {
-      const track = p.querySelector<HTMLElement>('.fs-track');
-      if (track && i >= 0) track.scrollTo({ left: i * track.clientWidth, behavior: 'auto' });
-    };
-    // Open a panel at a room (its first room when none is named); told: the hero follows
-    const show = (i: number, slug?: string, told = true) => {
-      cur = i;
-      prefer(`panel:${i}`);
-      panels.forEach((p, j) => { p.hidden = j !== cur; });
-      const p = panels[cur];
-      const room = slug ?? roomsIn(p)[0];
-      const at = slidesIn(p).findIndex((s) => s.dataset.room === room);
-      setRoom(p, room, slidesIn(p)[at]?.dataset.item);
-      jumpTo(p, at);
-      if (told) tell(p);
-    };
-    // The slide on show leads: once a scroll settles, a slide in another room switches the room (and the hero)
-    panels.forEach((p) => {
-      const track = p.querySelector<HTMLElement>('.fs-track');
-      const slides = slidesIn(p);
-      if (!track || !slides.length) return;
-      let timer = 0;
-      track.addEventListener('scroll', () => {
-        clearTimeout(timer);
-        timer = window.setTimeout(() => {
-          const s = slides[Math.round(track.scrollLeft / Math.max(track.clientWidth, 1))];
-          if (!s || p.hidden) return;
-          const moved = s.dataset.room !== p.dataset.room;
-          setRoom(p, s.dataset.room!, s.dataset.item);
-          if (moved) tell(p);
-        }, 120);
-      }, { passive: true });
-      setRoom(p, slides[0].dataset.room!, slides[0].dataset.item);
-    });
-    // Room arrows: the next or previous room's first slide, round from the last room to the first
-    const step = (by: number) => {
-      const p = panels[cur];
-      const rooms = roomsIn(p);
-      const slug = rooms[(rooms.indexOf(p.dataset.room!) + by + rooms.length) % rooms.length];
-      const at = slidesIn(p).findIndex((s) => s.dataset.room === slug);
-      setRoom(p, slug, slidesIn(p)[at]?.dataset.item);
-      jumpTo(p, at);
-      tell(p);
-    };
-    // Background loading (lib/preload), so every collection opens with its pictures there: the panel on show first (its
-    // first four room shots, then each item's card photo), then the other collections, then the viewer's photos.
-    // A panel scrolled into view, pointed at or opened moves ahead.
-    panels.forEach((p, n) => {
-      const g = `panel:${n}`;
-      const on = !p.hidden;
-      p.querySelectorAll<HTMLImageElement>('.fs-slide img').forEach((img, i) => preload(`img:${img.src}`, g, i < 4 ? (on ? 1 : 3) : 4, imgJob(img)));
-      p.querySelectorAll<HTMLLIElement>('.cat-item').forEach((li) => {
-        const img = li.querySelector<HTMLImageElement>('.cat-card img');
-        if (img) preload(`card:${img.src}`, g, on ? 2 : 3, imgJob(img));
-        const fill = li.querySelector<HTMLElement>('.edge-fill')?.dataset.fill;
-        if (fill) preload(`url:${fill}`, g, on ? 2 : 3, urlJob(fill));
-        const photos: string[] = [...JSON.parse(li.dataset.srcs ?? '[]'), ...Object.values(JSON.parse(li.dataset.photos ?? '{}') as Record<string, string[]>).flat()];
-        photos.forEach((u) => preload(`url:${u}`, g, 4, urlJob(u)));
-      });
-      new IntersectionObserver((seen) => { if (seen.some((e) => e.isIntersecting)) prefer(g); }).observe(p);
-      p.addEventListener('pointerenter', () => prefer(g));
-    });
-    box.querySelectorAll('.room-arrow.prev').forEach((b) => b.addEventListener('click', () => step(-1)));
-    box.querySelectorAll('.room-arrow.next').forEach((b) => b.addEventListener('click', () => step(1)));
-    // "Next collection" (right corner of the room row) and "Previous collection" (left corner) open the
-    // next or previous collection at its first room, in page order, round at either end
-    const jump = (by: number) => {
-      show((cur + by + panels.length) % panels.length);
-      // back up to the new collection's room card, so the visitor starts it from the top (the card clears the sticky header)
-      panels[cur].querySelector('.feat-card')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    };
-    box.querySelectorAll('.coll-jump.prev').forEach((b) => b.addEventListener('click', () => jump(-1)));
-    box.querySelectorAll('.coll-jump.next').forEach((b) => b.addEventListener('click', () => jump(1)));
-    // #coll-<slug> scrolls to the collection card at that room, #cat-<slug>-title ("Explore the collection") to its items
-    const fromHash = () => {
-      const m = location.hash.match(/^#(coll|cat)-([\w-]+?)(?:-title)?$/);
-      if (!m) return;
-      const i = panels.findIndex((p) => roomsIn(p).includes(m[2]));
-      if (i < 0) return;
-      show(i, m[2]);
-      const target = m[1] === 'cat' ? document.getElementById(`cat-${m[2]}-title`) : panels[i].querySelector('.feat-card');
-      target?.scrollIntoView({ block: 'start' });
-    };
-    fromHash();
-    addEventListener('hashchange', fromHash);
-    // The hero leads: when it moves to a room shot (#coll-doheny-living), this section shows that room of the collection
-    document.addEventListener('hero-slide', (e) => {
-      const slug = ((e as CustomEvent<{ href: string | null }>).detail.href ?? '').replace(/^.*(#coll-|\/)/, '');
-      const i = panels.findIndex((p) => slug && roomsIn(p).includes(slug));
-      if (i >= 0) show(i, slug, false);
-    });
-  });
-
-  // Collection card picture: one slide per piece. Swipe or scroll sideways, use the arrows, or click the left or right
-  // half of the picture. It moves only when asked (no autoplay, user 6 Nov 2026).
-  document.querySelectorAll<HTMLElement>('.feat-slides').forEach((box) => {
-    const track = box.querySelector<HTMLElement>('.fs-track')!;
-    const prev = box.querySelector<HTMLButtonElement>('.prev');
-    const next = box.querySelector<HTMLButtonElement>('.next');
-    const n = track.children.length;
-    if (n < 2 || !prev || !next) return; // one room shot: nothing to slide
-    const still = matchMedia('(prefers-reduced-motion: reduce)');
-    const at = () => Math.round(track.scrollLeft / Math.max(track.clientWidth, 1));
-    // Past either end it wraps round (first <-> last) in one step, without sliding back over every picture between
-    const go = (i: number) => {
-      const wrap = i < 0 || i >= n;
-      track.scrollTo({ left: ((i + n) % n) * track.clientWidth, behavior: still.matches || wrap ? 'auto' : 'smooth' });
-    };
-    prev.addEventListener('click', () => go(at() - 1));
-    next.addEventListener('click', () => go(at() + 1));
-    // Invisible buttons on the picture, as in the hero and the picture viewer: the left half goes back, the right half forward
-    const back = (x: number) => { const r = track.getBoundingClientRect(); return x < r.left + r.width / 2; };
-    track.addEventListener('click', (e) => go(at() + (back(e.clientX) ? -1 : 1)));
-    track.addEventListener('mousemove', (e) => {
-      const b = back(e.clientX);
-      track.classList.toggle('to-prev', b);
-      track.classList.toggle('to-next', !b);
-    });
-    followHint(track, (e) => (back(e.clientX) ? 'Previous' : 'Next'));
-    track.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); go(at() - 1); }
-      if (e.key === 'ArrowRight') { e.preventDefault(); go(at() + 1); }
-    });
-  });
+  import { count } from '../lib/shop/client';
+  const buttons = document.querySelectorAll<HTMLButtonElement>('.picks button');
+  buttons.forEach((b) => b.addEventListener('click', () => {
+    buttons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    document.querySelectorAll<HTMLElement>('.mix').forEach((m) => { m.hidden = m.dataset.of !== b.dataset.mix; });
+  }));
+  // Someone who already has pieces goes on where they were
+  if (count()) {
+    const a = document.querySelector<HTMLAnchorElement>('[data-build]')!; a.href = '/container'; a.textContent = 'View my container';
+    document.querySelector<HTMLAnchorElement>('[data-quote]')!.href = '/container#quote';
+  }
 </script>

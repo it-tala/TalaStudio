@@ -39,11 +39,13 @@ for (const page of pages) {
       if (!existsSync(file)) { cssChecked.set(href, 'missing'); }
       else {
         const css = readFileSync(file, 'utf8');
-        cssChecked.set(href, css.length < 2000 || !css.includes('--bg') ? 'empty or without design rules' : 'ok');
+        cssChecked.set(href, !css.trim() ? 'empty' : css.length < 2000 || !css.includes('--bg') ? 'extra' : 'ok');
       }
     }
-    if (cssChecked.get(href) !== 'ok') problems.push(`${label}: ${href} is ${cssChecked.get(href)}`);
+    // 'extra' = a page's own small file, fine next to the shared one
+    if (!['ok', 'extra'].includes(cssChecked.get(href))) problems.push(`${label}: ${href} is ${cssChecked.get(href)}`);
   }
+  if (hrefs.length && !hrefs.some((h) => cssChecked.get(h) === 'ok')) problems.push(`${label}: no stylesheet with the design rules`);
 }
 
 console.log(`Checked ${pages.length} pages and ${cssChecked.size} stylesheet file(s).`);

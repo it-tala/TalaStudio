@@ -1,0 +1,99 @@
+---
+// Room pictures shown whole, one at a time, with arrows (landing page and collection pages). Each picture and its motion
+// video load only when their turn comes: a video first, once per visit, then the photo it ends on. With "reduce motion"
+// or "save data" there is no video. Nothing advances by itself. Sends "stage" {i}; listens to "stage-go" {i}.
+import { srcsetOf, atWidth } from '../../lib/content';
+interface Props { label: string; dots?: boolean; slides: { src: string; alt: string; band: string | null; caption?: string; href?: string; motion: { video: string; poster: string | null } | null }[] }
+const { slides, label, dots = false } = Astro.props;
+const live = (i: number, k: string, v?: string) => (v ? { [i === 0 ? k : `data-${k}`]: v } : {});
+---
+<style>
+  .stage { position: relative; aspect-ratio: 16 / 9; max-height: calc(100svh / var(--z, 1) - 90px); width: 100%; overflow: hidden; background: #26221e; }
+  .slide { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .7s, visibility .7s; }
+  .slide.on { opacity: 1; visibility: visible; }
+  img, video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  video { opacity: 0; }
+  .playing video { opacity: 1; }
+  .arrow { position: absolute; z-index: 2; top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 56px; height: 56px; border: 1px solid rgb(255 255 255 / .35); border-radius: 50%; background: rgb(20 17 14 / .45); color: #fff; cursor: pointer; }
+  .arrow:hover { background: rgb(20 17 14 / .7); }
+  .prev { left: 20px; } .next { right: 20px; }
+  .cap { position: absolute; z-index: 2; right: clamp(16px, 3vw, 40px); bottom: clamp(12px, 2.4vw, 32px); color: #fff; font: 400 clamp(1.3rem, 2.6vw, 2.1rem)/1.15 var(--nw-serif); text-decoration: none; text-shadow: 0 1px 14px rgb(0 0 0 / .55), 0 0 3px rgb(0 0 0 / .4); }
+  a.cap:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+  .dots { display: flex; justify-content: center; flex-wrap: wrap; padding: 6px 12px; }
+  .dots button { width: 28px; height: 36px; border: 0; background: none; padding: 0; display: grid; place-items: center; cursor: pointer; }
+  .dots button::before { content: ''; width: 10px; height: 10px; border-radius: 50%; border: 1px solid #5d5750; }
+  .dots button[aria-current]::before { background: #26221e; border-color: #26221e; }
+  @media (max-width: 760px) { .arrow { width: 44px; height: 44px; } .prev { left: 10px; } .next { right: 10px; } .cap { bottom: auto; top: 12px; font-size: 24px; } .dots button { width: 24px; } }
+  @media (prefers-reduced-motion: reduce) { .slide { transition: none; } }
+</style>
+<div class="stage-box" role="group" aria-roledescription="carousel" aria-label={label}>
+  <div class="stage">
+    {slides.map((s, i) => (
+      <div class:list={['slide', { on: i === 0 }]} style={s.band ? `background:${s.band}` : undefined}>
+        <picture>
+          {srcsetOf(s.src, 'avif') && <source type="image/avif" sizes="100vw" {...live(i, 'srcset', srcsetOf(s.src, 'avif'))} />}
+          <img {...live(i, 'src', atWidth(s.src, 1600))} {...live(i, 'srcset', srcsetOf(s.src, 'webp'))} sizes="100vw" alt={s.alt} width="1600" height="900" fetchpriority={i === 0 ? 'high' : undefined} />
+        </picture>
+        {s.motion && <video muted playsinline disablepictureinpicture preload="none" width="1600" height="900" aria-hidden="true" tabindex="-1" data-clip={s.motion.video}></video>}
+        {s.caption && (s.href ? <a class="cap" href={s.href}>{s.caption}</a> : <span class="cap">{s.caption}</span>)}
+      </div>
+    ))}
+    {slides.length > 1 && (['prev', 'next'] as const).map((d) => (
+      <button type="button" class:list={['arrow', d]} aria-label={d === 'prev' ? 'Previous picture' : 'Next picture'}>
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d={d === 'prev' ? 'M14 4l-7 7 7 7' : 'M8 4l7 7-7 7'} /></svg>
+      </button>
+    ))}
+  </div>
+  {dots && slides.length > 1 && <div class="dots">{slides.map((s, i) => <button type="button" aria-label={`Show ${s.alt}`} aria-current={i === 0 ? 'true' : undefined}></button>)}</div>}
+</div>
+<script>
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  const clips = !saveData && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll<HTMLElement>('.stage-box').forEach((box) => {
+    const slides = [...box.querySelectorAll<HTMLElement>('.slide')], dots = [...box.querySelectorAll('.dots button')];
+    let at = 0;
+    const picture = (s: HTMLElement) => {
+      s.querySelectorAll<HTMLElement>('[data-srcset]').forEach((e) => { e.setAttribute('srcset', e.dataset.srcset!); delete e.dataset.srcset; });
+      const img = s.querySelector('img')!;
+      if (img.dataset.src) { img.src = img.dataset.src; delete img.dataset.src; }
+      return img.decode().catch(() => {});
+    };
+    const play = (s: HTMLElement) => {
+      const v = s.querySelector<HTMLVideoElement>('video[data-clip]');
+      if (!v || !clips) return;
+      v.src = v.dataset.clip!;
+      delete v.dataset.clip; // once per visit
+      const stop = () => s.classList.remove('playing');
+      // The photo stays until the video can run; a slow connection keeps the photo
+      const late = setTimeout(() => { v.removeAttribute('src'); v.load(); }, 6000);
+      v.addEventListener('canplaythrough', () => { clearTimeout(late); if (s.classList.contains('on')) v.play().then(() => s.classList.add('playing')).catch(stop); }, { once: true });
+      v.addEventListener('error', stop, { once: true });
+      v.preload = 'auto';
+      v.load();
+    };
+    const go = async (i: number, tell = true) => {
+      i = (i + slides.length) % slides.length;
+      if (i === at) return;
+      const from = slides[at];
+      at = i;
+      if (tell) box.dispatchEvent(new CustomEvent('stage', { bubbles: true, detail: { i } }));
+      dots.forEach((d, n) => (n === i ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current')));
+      await picture(slides[i]);
+      if (at !== i) return;
+      slides.forEach((s, n) => s.classList.toggle('on', n === i));
+      const old = from.querySelector('video');
+      if (old) setTimeout(() => { old.pause(); from.classList.remove('playing'); }, 700);
+      play(slides[i]);
+      // Only the next picture is fetched ahead, never a video
+      if (!saveData) picture(slides[(i + 1) % slides.length]);
+    };
+    box.querySelector('.prev')?.addEventListener('click', () => go(at - 1));
+    box.querySelector('.next')?.addEventListener('click', () => go(at + 1));
+    dots.forEach((d, i) => d.addEventListener('click', () => go(i)));
+    box.addEventListener('stage-go', (e) => go((e as CustomEvent).detail.i, false));
+    let x = 0;
+    box.addEventListener('touchstart', (e) => { x = e.touches[0].clientX; }, { passive: true });
+    box.addEventListener('touchend', (e) => { const d = e.changedTouches[0].clientX - x; if (Math.abs(d) > 50) go(at + (d < 0 ? 1 : -1)); }, { passive: true });
+    picture(slides[0]).then(() => play(slides[0]));
+  });
+</script>
